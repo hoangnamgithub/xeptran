@@ -25,6 +25,9 @@
   a { color: #93c5fd; }
   .hero { position: relative; overflow: hidden; height: calc(150px + env(safe-area-inset-top)); background: linear-gradient(135deg, #1d4ed8 0%, #0e7490 100%); }
   .court { position: absolute; inset: 0; opacity: .35; }
+  #syPill { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top)); right: 10px; border: 0; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; background: rgba(0,0,0,.3); color: #fff; cursor: pointer; }
+  #syPill[data-k="bad"] { background: #b91c1c; } #syPill[data-k="wait"], #syPill[data-k="busy"] { background: rgba(0,0,0,.45); }
+  .sy-st[data-k="ok"] { color: #86efac; } .sy-st[data-k="bad"] { color: #fca5a5; } .sy-st[data-k="wait"], .sy-st[data-k="busy"] { color: #fde68a; }
   .court i { position: absolute; background: #fff; }
   .court .h1 { left: 5%; right: 5%; top: 50%; height: 2px; }
   .court .v1 { top: 0; bottom: 0; left: 5%; width: 2px; } .court .v2 { top: 0; bottom: 0; right: 5%; width: 2px; }
@@ -178,6 +181,7 @@
 </head>
 <body>
 <div class="hero">
+  <button type="button" id="syPill" hidden aria-label="Trạng thái đồng bộ"></button>
   <div class="court"><i class="h1"></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><i class="net"></i></div>
   <div class="hero-in"><div class="crumb" id="crumb"></div><h1 id="title">Xếp trận CLB</h1><p id="sub"></p></div>
 </div>
@@ -188,7 +192,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 
 // ================= HẰNG SỐ =================
 const W_DEF = [10, 10, 10, 10, 10, 5, 5, 5, 5];
@@ -276,7 +280,7 @@ async function loadData() {
   return fresh();
 }
 let saveT = null;
-function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); }
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); if (typeof syncMark === 'function') syncMark(); }
 async function saveNow() {
   clearTimeout(saveT); saveT = null;
   const copy = JSON.parse(JSON.stringify(D));
@@ -364,7 +368,8 @@ window.addEventListener('hashchange', () => { closeSheet(); render(); window.scr
 let sesFilter = 'upcoming', sortBy = 'name';
 
 // ================= VẼ =================
-function render() {
+function render() { renderView(); syRefresh(); }
+function renderView() {
   const app = $('app');
   const lg = location.hash.match(/^#\/log\/([A-Za-z0-9_-]+)/);
   if (lg) {
@@ -379,7 +384,7 @@ function render() {
   if (!r.club) {
     $('crumb').innerHTML = '';
     $('title').textContent = 'Xếp trận CLB';
-    $('sub').textContent = `${D.clubs.length} CLB · chạy offline trên máy này`;
+    $('sub').textContent = `${D.clubs.length} CLB · ${SY ? 'đồng bộ qua Google Drive' : 'chạy offline trên máy này'}`;
     app.innerHTML = viewHome();
     return;
   }
@@ -413,7 +418,7 @@ function viewHome() {
   const days = D.lastBackup ? Math.floor((Date.now() - D.lastBackup) / 864e5) : null;
   const hasData = D.clubs.some((c) => c.players.length || c.sessions.length);
   return `${ios && !standalone ? `<div class="card"><h3>Cài lên màn hình chính</h3><div class="small muted">Trong Safari: bấm nút <b>Chia sẻ</b> → <b>Thêm vào MH chính</b>. Mở từ biểu tượng đó thì app chạy toàn màn hình, không cần mạng và dữ liệu được giữ lâu dài.</div></div>` : ''}
-  ${hasData && (days === null || days >= 7) ? `<div class="warn">${days === null ? 'Bạn chưa sao lưu lần nào.' : `Đã ${days} ngày chưa sao lưu.`} Dữ liệu chỉ nằm trên máy này — nên sao lưu ra file.</div>` : ''}
+  ${hasData && !SY && (days === null || days >= 7) ? `<div class="warn">${days === null ? 'Bạn chưa sao lưu lần nào.' : `Đã ${days} ngày chưa sao lưu.`} Dữ liệu chỉ nằm trên máy này — nên sao lưu ra file.</div>` : ''}
   <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Câu lạc bộ</h3><button class="btn pri sm" data-a="newClub">＋ Tạo CLB</button></div>
     ${D.clubs.length ? `<div class="list">${D.clubs.map((c) => {
       const act = c.sessions.filter((s) => s.status === 'active').length, up = c.sessions.filter((s) => s.status === 'upcoming').length;
@@ -423,8 +428,15 @@ function viewHome() {
     }).join('')}</div>` : '<div class="empty">Chưa có CLB nào. Bấm “Tạo CLB” để bắt đầu.</div>'}
   </div>
   <div class="card"><h3>Dữ liệu</h3>
-    <div class="small muted" style="margin-bottom:10px">Mọi thứ lưu ngay trên máy này, không gửi đi đâu. Sao lưu tạo một file để cất vào Tệp / iCloud Drive hoặc gửi cho chính mình; đổi máy thì khôi phục từ file đó.${D.lastBackup ? `<br>Lần sao lưu gần nhất: ${new Date(D.lastBackup).toLocaleString('vi-VN')}.` : ''}</div>
+    <div class="small muted" style="margin-bottom:10px">${SY ? 'Dữ liệu lưu trên máy này và tự đồng bộ qua Google Drive của bạn (Drive giữ thêm vài bản cũ).' : 'Mọi thứ lưu ngay trên máy này, không gửi đi đâu.'} Sao lưu tạo một file để cất vào Tệp / iCloud Drive hoặc gửi cho chính mình; đổi máy thì khôi phục từ file đó.${D.lastBackup ? `<br>Lần sao lưu gần nhất: ${new Date(D.lastBackup).toLocaleString('vi-VN')}.` : ''}</div>
     <div class="row"><button class="btn pri" data-a="backup">Sao lưu ra file</button><button class="btn" data-a="restore">Khôi phục từ file</button></div>
+    <div style="border-top:1px dashed var(--line);margin-top:12px;padding-top:12px">
+      <b style="font-size:14px">Đồng bộ giữa các máy</b>
+      ${SY ? `<div class="small" style="margin:4px 0 8px"><span class="sy-st"></span><br><span class="muted">Máy này: ${esc(SY.dev)}. Dữ liệu lưu trong Google Drive của bạn (thư mục "XepTran Sync").</span></div>
+        <div class="row"><button class="btn" data-a="syncNow">Đồng bộ ngay</button><button class="btn ghost" data-a="syncSetup">Cài đặt</button></div>`
+      : `<div class="small muted" style="margin:4px 0 8px">Dùng chung dữ liệu giữa iPhone và máy tính qua Google Apps Script của bạn. App vẫn chạy offline; có mạng thì tự gửi và nhận.</div>
+        <button class="btn" data-a="syncSetup">Bật đồng bộ</button>`}
+    </div>
   </div>
   <div class="foot">Xếp trận CLB · bản ${APP_VERSION}</div>`;
 }
@@ -1353,6 +1365,8 @@ document.addEventListener('click', (e) => {
     }),
     backup: () => backup(),
     restore: () => $('fileIn').click(),
+    syncSetup: () => syncSetup(),
+    syncNow: () => { if (syState === 'conflict') return syConflict(); if (syState === 'error' || syState === 'offline') syState = 'idle'; SY.dirty ? syncPush() : syncPull(); },
     sort: () => { sortBy = el.dataset.s; render(); },
     newP: () => playerForm(c, null),
     editP: () => playerForm(c, player(c, el.dataset.id)),
@@ -1422,7 +1436,7 @@ function endSessionAsk(c, s) {
     waitingOf(s).forEach((g) => { g.status = 'cancelled'; g.endAt = Date.now(); });
     s.status = 'complete'; s.finishedAt = Date.now(); logEv(s, 'Kết thúc buổi', `${s.games.filter((g) => g.status === 'done').length} trận`);
     sesFilter = 'complete'; save(); go(`#/c/${c.id}/s/${s.id}`);
-    setTimeout(() => openSheet('Đã kết thúc buổi', `<div class="small">Dữ liệu chỉ nằm trên máy này. Nên sao lưu ngay sau mỗi buổi để không mất kết quả và Strength nếu máy hỏng hoặc bị xóa dữ liệu Safari.${D.lastBackup ? `<br><span class="muted">Lần sao lưu gần nhất: ${new Date(D.lastBackup).toLocaleString('vi-VN')}.</span>` : ''}</div>`,
+    if (!SY) setTimeout(() => openSheet('Đã kết thúc buổi', `<div class="small">Dữ liệu chỉ nằm trên máy này. Nên sao lưu ngay sau mỗi buổi để không mất kết quả và Strength nếu máy hỏng hoặc bị xóa dữ liệu Safari.${D.lastBackup ? `<br><span class="muted">Lần sao lưu gần nhất: ${new Date(D.lastBackup).toLocaleString('vi-VN')}.</span>` : ''}</div>`,
       [{ label: 'Để sau', cls: 'ghost' }, { label: 'Sao lưu ngay', cls: 'pri', fn: () => { backup(); } }]), 0);
   });
 }
@@ -1439,10 +1453,157 @@ document.addEventListener('input', (e) => {
 });
 setInterval(() => { document.querySelectorAll('.tm').forEach((el) => { const ms = Date.now() - Number(el.dataset.s), lim = Number(el.dataset.l), sec = Math.max(0, Math.floor(ms / 1000)); el.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); el.style.color = lim && ms > lim * 60000 ? '#fde68a' : ''; }); }, 1000);
 
+// ================= ĐỒNG BỘ GIỮA CÁC MÁY (qua Google Apps Script của bạn) =================
+// Cài đặt đồng bộ lưu riêng trên từng máy (localStorage), không đi theo dữ liệu.
+// SY = { url, key, dev, rev, dirty, editAt, okAt, err }. rev: bản trên cloud mà dữ liệu máy này dựa vào.
+const SYNC_KEY = 'xeptran-sync';
+let SY = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || null; } catch (e) { return null; } })();
+let syState = 'idle', syT = null, syBusy = false;
+function sySave() { try { if (SY) localStorage.setItem(SYNC_KEY, JSON.stringify(SY)); else localStorage.removeItem(SYNC_KEY); } catch (e) {} }
+function devName() { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Macintosh/.test(u) ? (navigator.maxTouchPoints > 1 ? 'iPad' : 'Mac') : /Windows/.test(u) ? 'Máy tính Windows' : 'Máy tính'; }
+const SY_ERR = { key: 'Sai mã bí mật.', 'secret-not-set': 'Chưa đổi SECRET trong Apps Script.', 'not-json': 'Link không đúng, hoặc Apps Script chưa Deploy với quyền "Anyone".', net: 'Không kết nối được tới Google.', busy: 'Máy chủ đang bận, sẽ thử lại.', 'bad-data': 'Dữ liệu gửi lên bị lỗi.', op: 'Apps Script không đúng phiên bản.' };
+/** Mỗi lần dữ liệu đổi (save) → đánh dấu chưa gửi, gửi sau 3 giây. */
+function syncMark() {
+  if (!SY) return;
+  SY.dirty = true; SY.editAt = Date.now(); sySave();
+  if (syState !== 'conflict') { clearTimeout(syT); syT = setTimeout(syncPush, 3000); }
+  syRefresh();
+}
+async function syReq(params, body, cfg) {
+  const s = cfg || SY, ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+  try {
+    const r = body
+      ? await fetch(s.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: s.key }, body)), signal: ctl.signal, redirect: 'follow' })
+      : await fetch(s.url + (s.url.includes('?') ? '&' : '?') + new URLSearchParams(Object.assign({ key: s.key, t: Date.now() }, params)), { signal: ctl.signal, redirect: 'follow' });
+    const t = await r.text();
+    try { return JSON.parse(t); } catch (e) { return { ok: false, err: 'not-json' }; }
+  } catch (e) { return { ok: false, err: 'net' }; } finally { clearTimeout(tm); }
+}
+function syFail(r) { syState = !navigator.onLine ? 'offline' : r.err === 'busy' ? 'idle' : 'error'; SY.err = navigator.onLine ? r.err : ''; }
+async function syncPush() {
+  clearTimeout(syT);
+  if (!SY || !SY.dirty || syBusy || syState === 'conflict') return;
+  if (!navigator.onLine) { syState = 'offline'; syRefresh(); return; }
+  syBusy = true; syState = 'busy'; syRefresh();
+  try {
+    if (saveT) await saveNow();
+    const sent = SY.editAt;
+    const r = await syReq(null, { op: 'put', base: SY.rev, data: JSON.stringify(D), dev: SY.dev });
+    if (r.ok) { SY.rev = r.rev; SY.okAt = Date.now(); SY.err = ''; syState = 'idle'; if (SY.editAt === sent) SY.dirty = false; }
+    else if (r.err === 'conflict') { syState = 'conflict'; SY.err = ''; setTimeout(() => syConflict(), 0); }
+    else syFail(r);
+  } finally {
+    syBusy = false; sySave(); syRefresh();
+    if (SY && SY.dirty && syState === 'idle') syT = setTimeout(syncPush, 3000);
+    if (SY && SY.dirty && syState === 'error') syT = setTimeout(syncPush, 30000);
+  }
+}
+/** Kéo bản mới từ cloud (chỉ khi máy này không có thay đổi chưa gửi, và không đang mở hộp thoại). */
+async function syncPull() {
+  if (!SY || syBusy || syState === 'conflict') return;
+  if (SY.dirty) return syncPush();
+  if (!navigator.onLine) { syState = 'offline'; syRefresh(); return; }
+  if ($('sheet').classList.contains('on')) return;
+  syBusy = true; syState = 'busy'; syRefresh();
+  try {
+    const r = await syReq({ op: 'get', since: SY.rev });
+    if (!r.ok) { syFail(r); return; }
+    SY.err = ''; syState = 'idle'; SY.okAt = Date.now();
+    if (!r.same && r.data && !SY.dirty && !$('sheet').classList.contains('on')) applyRemote(r);
+  } finally { syBusy = false; sySave(); syRefresh(); }
+}
+function applyRemote(r) {
+  D = JSON.parse(r.data); SY.rev = r.rev; SY.dirty = false; SY.okAt = Date.now(); sySave();
+  saveNow(); render(); toast(`Đã nhận dữ liệu mới từ ${r.dev || 'máy khác'}.`);
+}
+function dataSummary(o) {
+  const cl = (o && o.clubs) || [], n = (f) => cl.reduce((t, c) => t + f(c), 0);
+  return `${cl.length} CLB · ${n((c) => c.players.length)} thành viên · ${n((c) => c.sessions.filter((s) => s.status !== 'upcoming').length)} buổi · ${n((c) => c.sessions.reduce((t, s) => t + (s.games || []).filter((g) => g.status === 'done').length, 0))} trận`;
+}
+const fmtT = (t) => { if (!t) return '—'; const d = new Date(t), p2 = (n) => String(n).padStart(2, '0'); return `${p2(d.getHours())}:${p2(d.getMinutes())} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}`; };
+/** Hai máy cùng sửa: hỏi giữ bản nào. Không bao giờ tự ghi đè. */
+async function syConflict() {
+  const r = await syReq({ op: 'get' });
+  if (!r.ok || !r.data) { syState = 'error'; SY.err = r.err || 'net'; syRefresh(); return; }
+  let remote; try { remote = JSON.parse(r.data); } catch (e) { remote = null; }
+  openSheet('Dữ liệu bị sửa ở cả hai máy', `<div class="small" style="margin-bottom:10px">Máy này và <b>${esc(r.dev || 'máy khác')}</b> đều có thay đổi chưa gặp nhau. Chọn bản muốn giữ, bản còn lại sẽ bị thay thế (Drive vẫn còn bản cũ trong thư mục "Bản cũ").</div>
+    <div class="opt"><b>Máy này (${esc(SY.dev)})</b><div class="tiny muted">Sửa lần cuối ${fmtT(SY.editAt)} · ${esc(dataSummary(D))}</div></div>
+    <div class="opt"><b>Trên cloud (${esc(r.dev || '?')})</b><div class="tiny muted">Gửi lên ${fmtT(r.at)} · ${esc(dataSummary(remote))}</div></div>`,
+  [{ label: 'Để sau', cls: 'ghost' },
+    { label: 'Lấy bản cloud', fn: () => { syState = 'idle'; applyRemote(r); } },
+    { label: 'Giữ bản máy này', cls: 'pri', fn: () => { syForce(); } }]);
+}
+async function syForce() {
+  syBusy = true; syState = 'busy'; syRefresh();
+  const sent = SY.editAt, r = await syReq(null, { op: 'put', force: true, base: SY.rev, data: JSON.stringify(D), dev: SY.dev });
+  syBusy = false;
+  if (r.ok) { SY.rev = r.rev; SY.okAt = Date.now(); SY.err = ''; syState = 'idle'; if (SY.editAt === sent) SY.dirty = false; toast('Đã đưa bản của máy này lên cloud.'); } else { syState = 'error'; SY.err = r.err; }
+  sySave(); syRefresh();
+}
+function syLabel() {
+  if (!SY) return ['off', 'Đồng bộ: chưa bật'];
+  if (syState === 'conflict') return ['bad', 'Xung đột: chạm để chọn bản giữ lại'];
+  if (syState === 'busy') return ['busy', 'Đang đồng bộ…'];
+  if (syState === 'offline') return ['wait', SY.dirty ? 'Chưa có mạng, sẽ gửi khi có mạng' : 'Chưa có mạng'];
+  if (syState === 'error') return ['bad', 'Lỗi đồng bộ: ' + (SY_ERR[SY.err] || SY.err || '')];
+  if (SY.dirty) return ['wait', 'Chờ gửi…'];
+  return ['ok', 'Đã đồng bộ ' + fmtT(SY.okAt)];
+}
+function syRefresh() {
+  const [k, t] = syLabel();
+  document.querySelectorAll('.sy-st').forEach((el) => { el.textContent = t; el.dataset.k = k; });
+  const pill = $('syPill'); if (pill) { pill.hidden = !SY; pill.dataset.k = k; pill.title = t; pill.textContent = { ok: '☁ ✓', busy: '☁ ↻', wait: '☁ …', bad: '☁ !', off: '' }[k]; }
+}
+function syncSetup() {
+  const cur = SY || { url: '', key: '', dev: devName() };
+  openSheet('Đồng bộ giữa các máy', `<div class="small muted" style="margin-bottom:10px">Dán link Web app của Apps Script đồng bộ và mã bí mật (SECRET) bạn đã đặt trong đó. Làm một lần trên mỗi máy.</div>
+    <label class="f"><span>Link Web app</span><input type="text" id="syU" value="${esc(cur.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="f"><span>Mã bí mật</span><input type="text" id="syK" value="${esc(cur.key)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="f"><span>Tên máy này</span><input type="text" id="syD" maxlength="40" value="${esc(cur.dev)}"></label>
+    ${SY ? `<div class="hint">Trạng thái: <span class="sy-st"></span><br>Bản trên cloud: rev ${SY.rev}.</div>` : ''}`,
+  [...(SY ? [{ label: 'Tắt đồng bộ', cls: 'bad', fn: () => { setTimeout(() => confirmSheet('Tắt đồng bộ trên máy này?', 'Dữ liệu trên máy này và trên cloud vẫn giữ nguyên; chỉ là máy này thôi gửi/nhận.', 'Tắt', () => { SY = null; syState = 'idle'; sySave(); render(); syRefresh(); toast('Đã tắt đồng bộ trên máy này.'); }), 0); } }] : []),
+    { label: 'Thôi', cls: 'ghost' },
+    { label: SY ? 'Lưu' : 'Kết nối', cls: 'pri', fn: () => {
+      const url = $('syU').value.trim(), key = $('syK').value.trim(), dev = $('syD').value.trim() || devName();
+      if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) { toast('Link phải là link Web app của Google Apps Script (https://script.google.com/…).'); return false; }
+      if (!key) { toast('Nhập mã bí mật.'); return false; }
+      if (SY && SY.url === url && SY.key === key) { SY.dev = dev; sySave(); syRefresh(); toast('Đã lưu.'); return; }
+      syConnect({ url, key, dev }); return false;
+    } }]);
+  syRefresh();
+}
+/** Kết nối lần đầu: thử kết nối, rồi quyết định đẩy lên / kéo về / hỏi khi cả hai bên đều có dữ liệu. */
+async function syConnect(cfg) {
+  toast('Đang kết nối…');
+  const p = await syReq({ op: 'ping' }, null, cfg);
+  if (!p.ok) { toast(SY_ERR[p.err] || ('Lỗi: ' + p.err)); return; }
+  const localHas = D.clubs.some((c) => c.players.length || c.sessions.length);
+  const start = (rev, dirty) => { SY = Object.assign({}, cfg, { rev, dirty, editAt: Date.now(), okAt: Date.now(), err: '' }); syState = 'idle'; sySave(); closeSheet(); render(); };
+  if (!p.rev) { start(0, true); await syncPush(); toast('Đã bật đồng bộ và đưa dữ liệu máy này lên cloud.'); return; }
+  const g = await syReq({ op: 'get' }, null, cfg);
+  if (!g.ok) { toast(SY_ERR[g.err] || ('Lỗi: ' + g.err)); return; }
+  if (!localHas) { start(g.rev, false); applyRemote(g); return; }
+  let remote; try { remote = JSON.parse(g.data); } catch (e) { remote = null; }
+  closeSheet();
+  setTimeout(() => openSheet('Cả hai nơi đều có dữ liệu', `<div class="small" style="margin-bottom:10px">Chọn bản sẽ dùng chung từ giờ. Bản kia sẽ bị thay thế (nên Sao lưu ra file trước nếu chưa chắc).</div>
+    <div class="opt"><b>Trên cloud</b> (${esc(g.dev || '?')}, ${fmtT(g.at)})<div class="tiny muted">${esc(dataSummary(remote))}</div></div>
+    <div class="opt"><b>Máy này</b><div class="tiny muted">${esc(dataSummary(D))}</div></div>`,
+  [{ label: 'Thôi', cls: 'ghost' },
+    { label: 'Đưa máy này lên', fn: () => { start(g.rev, true); syncPush().then(() => toast('Đã đưa dữ liệu máy này lên cloud.')); } },
+    { label: 'Dùng bản cloud', cls: 'pri', fn: () => { start(g.rev, false); applyRemote(g); } }]), 0);
+}
+document.addEventListener('visibilitychange', () => { if (!SY) return; if (document.visibilityState === 'visible') syncPull(); else if (SY.dirty) syncPush(); });
+window.addEventListener('online', () => { if (SY) { if (syState === 'offline') syState = 'idle'; SY.dirty ? syncPush() : syncPull(); } });
+window.addEventListener('offline', () => { if (SY && syState !== 'conflict') { syState = 'offline'; syRefresh(); } });
+setInterval(() => { if (SY && document.visibilityState === 'visible' && !SY.dirty) syncPull(); }, 60000);
+$('syPill').addEventListener('click', () => { if (syState === 'conflict') syConflict(); else syncSetup(); });
+
 // ================= KHỞI ĐỘNG + CẬP NHẬT =================
 (async () => {
   D = await loadData();
   render();
+  syRefresh();
+  if (SY) syncPull();
   if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) {} }
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -1455,7 +1616,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
 }
-window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, PRESETS, presetName, logData, encodeLog, decodeLog, lockCount, balTag, sessionImage, clubImage, honors, sesOrder };
+window.__app = { get D() { return D; }, save, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, PRESETS, get SY() { return SY; }, get syState() { return syState; }, syncPush, syncPull, presetName, logData, encodeLog, decodeLog, lockCount, balTag, sessionImage, clubImage, honors, sesOrder };
 </script>
 </body>
 </html>
