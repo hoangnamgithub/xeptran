@@ -188,7 +188,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 
 // ================= HẰNG SỐ =================
 const W_DEF = [10, 10, 10, 10, 10, 5, 5, 5, 5];
@@ -608,6 +608,7 @@ function strengthDelta(avgA, avgB, ptsA, ptsB) {
   if (ptsA < ptsB && x > 0) x = 0;
   return Math.round(x * 100) / 100;
 }
+const K = { pp: 3, fd: 5 }; // pp: thưởng khi được ghép partner ưa thích; fd: độ mạnh của Relaxed/Competitive (càng nhỏ càng mạnh)
 const splits = (q) => [[[q[0], q[1]], [q[2], q[3]]], [[q[0], q[2]], [q[1], q[3]]], [[q[0], q[3]], [q[1], q[2]]]];
 
 /** Chấm điểm phạt một đội hình theo 9 trọng số của buổi (càng thấp càng tốt). */
@@ -641,8 +642,8 @@ function costOf(c, s, A, B, ctx) {
   [[A, B], [B, A]].forEach(([me, op]) => me.forEach((id) => {
     const p = P(id), f = type === 'XD' ? p.px : p.pd, partner = me[0] === id ? me[1] : me[0];
     if (f === 0) pref += 1;
-    else if (f === 1 || f === 3) { const target = f === 1 ? -5 : 5; pref += Math.abs((avgS(c, op) - avgS(c, me)) - target) / 40; }
-    if ((type === 'XD' ? p.xp : p.dp) === partner) pref -= 0.5;
+    else if (f === 1 || f === 3) { const target = f === 1 ? -5 : 5; pref += Math.abs((avgS(c, op) - avgS(c, me)) - target) / K.fd; }
+    if ((type === 'XD' ? p.xp : p.dp) === partner) pref -= K.pp;
   }));
   pref /= 4;
   return w[0] * E + w[1] * Pp + w[2] * I + w[3] * LP + w[4] * MP + w[5] * G + w[6] * Vp + w[7] * Vd + w[8] * pref;
@@ -1320,7 +1321,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
 }
-window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, sessionImage, clubImage, honors, sesOrder };
+window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, sessionImage, clubImage, honors, sesOrder };
 </script>
 </body>
 </html>
