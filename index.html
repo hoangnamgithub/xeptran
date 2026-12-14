@@ -49,7 +49,7 @@
   .tile b { display: block; font-size: 19px; } .tile span { display: block; font-size: 11px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; color: var(--muted); }
-  .chip.on { color: var(--text); border-color: #3b82f6; } .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .chip.on { color: var(--text); border-color: #3b82f6; } .chip.ro { cursor: default; border-style: dashed; } .chip.ro.on { border-color: #f5a524; color: #fde68a; } .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
   .honors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .hon { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-width: 0; }
   .hon .t { font-weight: 800; color: #93c5fd; font-size: 14px; }
@@ -188,7 +188,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 // ================= HẰNG SỐ =================
 const W_DEF = [10, 10, 10, 10, 10, 5, 5, 5, 5];
@@ -203,6 +203,47 @@ const W_INFO = [
   ['Variety of Opponents', 'Đổi đối thủ'],
   ['Individual Preferences', 'Theo sở thích từng người (mức chơi, partner)'],
 ];
+/** Preset trọng số (thứ tự: Equal, Opp Pairs, Opp Individuals, Level Partners, Mixed Partners, Genders, Var Partners, Var Opponents, Preferences). Đã đo bằng mô phỏng 16 người, 3 sân. */
+const PRESETS = [
+  { k: 'def', n: 'Mặc định', w: [10, 10, 10, 10, 10, 5, 5, 5, 5], d: 'Buổi sinh hoạt thường, giống SuperBadders.' },
+  { k: 'bal', n: 'Cân trình độ', w: [10, 10, 10, 8, 8, 3, 2, 2, 2], d: 'Trận nào cũng sát nút hơn (khoảng 6/10 trận "Cân"); đổi lại hay gặp lại người quen.' },
+  { k: 'mix', n: 'Giao lưu đổi bạn', w: [10, 6, 6, 4, 6, 3, 10, 10, 5], d: 'Đánh cặp và đối đầu với nhiều người khác nhau nhất; có thêm trận lẫn giới.' },
+  { k: 'nog', n: 'Không phân giới', w: [10, 10, 10, 10, 0, 0, 5, 5, 5], d: 'Chỉ cần cân trình độ, không để ý nam nữ. Hợp CLB ít nữ.' },
+  { k: 'pair', n: 'Tập cặp cố định', w: [10, 10, 10, 5, 5, 5, 0, 5, 10], d: 'Ghép với partner ưa thích nhiều nhất có thể (khoảng 8/10 trận). Hợp đội tuyển tập đôi.' },
+];
+const sameW = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => Number(v) === Number(b[i]));
+/** Tên bộ trọng số: tên preset, "Của CLB" (khớp bộ riêng đã lưu ở Cài đặt CLB) hoặc "Tùy chỉnh". */
+function presetName(w, c) {
+  const p = PRESETS.find((x) => sameW(x.w, w)); if (p) return p.n;
+  if (c && sameW(c.defaults.w, w)) return 'Của CLB';
+  return 'Tùy chỉnh';
+}
+/** Khối chọn preset + 9 ô trọng số. clubW: bộ riêng của CLB (hiện nút "Của CLB" nếu nó không trùng preset nào). */
+function weightsBlock(x, w, clubW) {
+  const own = clubW && !PRESETS.some((p) => sameW(p.w, clubW)) ? clubW : null;
+  return `<div class="chips" id="${x}Pre" ${own ? `data-cw="${own.join(',')}"` : ''} style="margin-top:6px">${PRESETS.map((p) => `<button type="button" class="chip" data-wp="${p.k}" data-x="${x}">${p.n}</button>`).join('')}${own ? `<button type="button" class="chip" data-wp="club" data-x="${x}">Của CLB</button>` : ''}<span class="chip ro" data-wcustom="${x}">Tùy chỉnh</span></div>
+    <div class="hint" id="${x}PreD" style="margin:-2px 0 6px"></div>
+    ${W_INFO.map(([n, d], i) => `<div class="wt"><div><b>${i + 1}. ${n}</b><small>${d} · mặc định ${W_DEF[i]}</small></div><input type="number" inputmode="numeric" min="0" max="10" id="${x}W${i}" value="${w[i]}" aria-label="${n}"></div>`).join('')}`;
+}
+function curW(x) { return W_INFO.map((_, i) => { const v = Math.round(Number(($(x + 'W' + i) || {}).value)); return isFinite(v) ? Math.min(10, Math.max(0, v)) : W_DEF[i]; }); }
+function markPreset(x) {
+  const box = $(x + 'Pre'); if (!box) return;
+  const w = curW(x), cw = box.dataset.cw ? box.dataset.cw.split(',').map(Number) : null;
+  const p = PRESETS.find((q) => sameW(q.w, w)), club = !p && cw && sameW(cw, w);
+  box.querySelectorAll('[data-wp]').forEach((b) => b.classList.toggle('on', p ? b.dataset.wp === p.k : club ? b.dataset.wp === 'club' : false));
+  const cu = box.querySelector('[data-wcustom]'); cu.classList.toggle('on', !p && !club); cu.hidden = !!(p || club);
+  $(x + 'PreD').textContent = p ? p.d : club ? 'Bộ trọng số riêng đã lưu trong Cài đặt CLB.' : 'Tùy chỉnh: đã sửa tay. Bấm Lưu là giữ bộ số này.';
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-wp]'); if (!b) return;
+  const x = b.dataset.x, box = $(x + 'Pre');
+  const w = b.dataset.wp === 'club' ? box.dataset.cw.split(',').map(Number) : PRESETS.find((p) => p.k === b.dataset.wp).w;
+  w.forEach((v, i) => { const el = $(x + 'W' + i); if (el) el.value = v; });
+  markPreset(x);
+});
+document.addEventListener('input', (e) => { const m = /^(.+)W\d$/.exec(e.target.id || ''); if (m && $(m[1] + 'Pre')) markPreset(m[1]); });
+/** Gọi sau khi vẽ: tô nút preset đang khớp. */
+function markAllPresets() { document.querySelectorAll('.chips[id$="Pre"]').forEach((b) => markPreset(b.id.slice(0, -3))); }
 const SES_DEF = { courts: 2, chooseMin: 8, chooseMax: 16, ret: 1, w: W_DEF.slice() };
 const RET = { 1: 'Winners First', 2: 'Losers First', 3: 'Random' };
 const PREF = ['No', 'Yes – Relaxed/Social', 'Yes – Balanced', 'Yes – Challenging/Competitive'];
@@ -348,6 +389,7 @@ function render() {
     $('title').textContent = sesName(r.ses);
     $('sub').textContent = ST_LABEL[r.ses.status] + ` · ${r.ses.courts} sân · Choose From ${r.ses.chooseMin}–${r.ses.chooseMax}`;
     app.innerHTML = viewSession(c, r.ses);
+    markAllPresets();
     return;
   }
   if (r.prof) {
@@ -362,6 +404,7 @@ function render() {
   $('sub').textContent = `${c.players.length} thành viên · ${playedSessions(c)} buổi đã chơi`;
   const tabs = `<div class="tabs">${[['players', 'Thành viên'], ['sessions', 'Buổi'], ['stats', 'Thống kê'], ['settings', 'Cài đặt']].map(([k, l]) => `<button data-a="tab" data-t="${k}" class="${r.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = tabs + (r.tab === 'players' ? viewPlayers(c) : r.tab === 'sessions' ? viewSessions(c) : r.tab === 'stats' ? viewStats(c) : viewSettings(c));
+  markAllPresets();
 }
 
 function viewHome() {
@@ -416,7 +459,7 @@ function viewSessions(c) {
   return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Buổi đánh</h3><button class="btn pri sm" data-a="newS">＋ Tạo buổi</button></div>
     <div class="seg">${['upcoming', 'active', 'complete'].map((st) => `<button data-a="filt" data-f="${st}" class="${sesFilter === st ? 'on' : ''}">${ST_LABEL[st]} (${cnt(st)})</button>`).join('')}</div>
     ${list.length ? `<div class="list">${list.map((s) => `<div class="sesrow"><div class="t">${esc(sesName(s))}</div>
-      <div class="meta">${s.courts} sân · Choose From ${s.chooseMin}–${s.chooseMax} · ${RET[s.ret]} · Weightings ${s.w.join(' ')}${s.status !== 'upcoming' ? ` · ${(s.games || []).length} trận` : ''}</div>
+      <div class="meta">${s.courts} sân · Choose From ${s.chooseMin}–${s.chooseMax} · ${RET[s.ret]} · ${esc(presetName(s.w, c))}${s.status !== 'upcoming' ? ` · ${(s.games || []).length} trận` : ''}</div>
       <div class="row">${acts(s)}</div></div>`).join('')}</div>`
     : `<div class="empty">Không có buổi nào ${ST_LABEL[sesFilter].toLowerCase()}.</div>`}</div>`;
 }
@@ -431,7 +474,7 @@ function viewSettings(c) {
 }
 
 // Form cài đặt buổi (dùng cho cả mặc định CLB và từng buổi)
-function settingsForm(s, x) {
+function settingsForm(s, x, clubW) {
   const opt = (from, to, v) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map((n) => `<option value="${n}" ${n === Number(v) ? 'selected' : ''}>${n}</option>`).join('');
   return `<div class="g3">
       <label class="f"><span>Courts</span><select id="${x}Courts">${opt(1, 16, s.courts)}</select></label>
@@ -439,8 +482,8 @@ function settingsForm(s, x) {
       <label class="f"><span>… đến</span><select id="${x}Max">${opt(6, 16, s.chooseMax)}</select></label></div>
     <label class="f"><span>Return to Queue</span><select id="${x}Ret">${[1, 2, 3].map((k) => `<option value="${k}" ${k === Number(s.ret) ? 'selected' : ''}>${RET[k]}</option>`).join('')}</select></label>
     <div class="hint" style="margin:-4px 0 10px">Choose From: số người đầu hàng chờ được xét khi ghép trận. Return to Queue: đánh xong ai về hàng trước.</div>
-    <div class="row" style="justify-content:space-between;margin:6px 0 2px"><b style="font-size:14px">Session Weightings (0–10)</b><button class="btn ghost sm" data-a="wDef" data-x="${x}">Về mặc định</button></div>
-    ${W_INFO.map(([n, d], i) => `<div class="wt"><div><b>${i + 1}. ${n}</b><small>${d} · mặc định ${W_DEF[i]}</small></div><input type="number" inputmode="numeric" min="0" max="10" id="${x}W${i}" value="${s.w[i]}" aria-label="${n}"></div>`).join('')}`;
+    <b style="font-size:14px">Session Weightings (0–10)</b>
+    ${weightsBlock(x, s.w, clubW)}`;
 }
 function readSettings(x) {
   const n = (id, lo, hi, d) => { const v = Math.round(Number($(id).value)); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -455,6 +498,7 @@ function openSheet(title, body, acts) {
   sheetActs = acts;
   $('sheetBox').innerHTML = `<h2>${title}</h2>${body}<div class="acts">${acts.map((a, i) => `<button class="btn ${a.cls || ''}" data-s="${i}">${a.label}</button>`).join('')}</div>`;
   $('sheet').classList.add('on');
+  markAllPresets();
   const f = $('sheetBox').querySelector('input[type=text]'); if (f && !('ontouchstart' in window)) f.focus();
 }
 function closeSheet() { $('sheet').classList.remove('on'); }
@@ -575,7 +619,7 @@ function sessionForm(c, s, mode) { // mode: new | edit | copy
     <div class="g2"><label class="f"><span>Date</span><input type="date" id="sDate" value="${esc(v.date)}"></label><label class="f"><span>Time</span><input type="time" id="sTime" value="${esc(v.time || '')}"></label></div>
     <label class="f"><span>Venue / Group</span><input type="text" id="sVenue" maxlength="60" value="${esc(v.venue || '')}" placeholder="Tên sân hoặc nhóm"></label>
     ${mode === 'copy' ? '<div class="hint" style="margin:-6px 0 10px">Đã lùi ngày sang tuần sau; sửa nếu cần.</div>' : ''}
-    ${settingsForm(v, 's')}`,
+    ${settingsForm(v, 's', c.defaults.w)}`,
   [{ label: 'Thôi', cls: 'ghost' }, { label: mode === 'edit' ? 'Lưu' : 'Tạo buổi', cls: 'pri', fn: () => {
     const date = $('sDate').value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Chọn ngày.'); return false; }
@@ -870,7 +914,7 @@ function viewSession(c, s) {
   <div class="card"><h3>Games</h3>${counts}<div class="gl" style="margin-top:10px">${gl || '<div class="muted small">Chưa có trận.</div>'}</div></div>
   <div class="card"><h3>Player Stats</h3>${statTbl}<div class="hint" style="margin-top:6px">Played “1+1”: đã đánh 1, đang có 1 trận chọn sẵn / đang đánh. Played %, Mixing %: so với người cao nhất. W/L/D %: hòa tính ½. Avg: cách biệt điểm trung bình mỗi trận.</div></div>
   ${sessionCharts(c, s)}
-  ${ro ? '' : `<div class="card"><details><summary>Session Weightings</summary><div style="margin-top:10px">${W_INFO.map(([n, d], i) => `<div class="wt"><div><b>${i + 1}. ${n}</b><small>${d}</small></div><input type="number" inputmode="numeric" min="0" max="10" id="rW${i}" value="${s.w[i]}" aria-label="${n}"></div>`).join('')}
+  ${ro ? '' : `<div class="card"><details><summary>Session Weightings · ${esc(presetName(s.w, c))}</summary><div style="margin-top:4px">${weightsBlock('r', s.w, c.defaults.w)}
     <div class="row end" style="margin-top:8px"><button class="btn sm" data-a="saveW">Lưu trọng số</button></div><div class="hint">Áp dụng từ lần chọn trận kế tiếp.</div></div></details></div>`}
   <div class="card"><details><summary>Audit Trail (${s.log.length})</summary><div class="logl">${s.log.slice().reverse().map((e) => `<div><span class="tiny muted">${new Date(e.t).toLocaleTimeString('vi-VN')}</span> <b>${esc(e.ev)}</b>${e.d ? ` <span class="small muted">${esc(e.d)}</span>` : ''}</div>`).join('') || '<div class="muted">Chưa có sự kiện.</div>'}</div></details></div>
   ${ro ? '' : '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="row"><button class="btn" data-a="shareImg">Ảnh</button><button class="btn" data-a="shareLink">Link</button><button class="btn" data-a="share">Chữ</button></div><button class="btn bad" data-a="finSes">Kết thúc buổi</button></div>'}`;
@@ -1361,7 +1405,7 @@ document.addEventListener('click', (e) => {
     checkin: () => { checkIn(c, S, el.dataset.id); save(); render(); },
     allIn: () => { c.players.filter((p) => !S.run.ps[p.id]).sort((a, b) => a.name.localeCompare(b.name, 'vi')).forEach((p) => checkIn(c, S, p.id)); save(); render(); },
     sv: () => { statView = el.dataset.v; render(); },
-    saveW: () => { const w = W_INFO.map((_, i) => Math.min(10, Math.max(0, Math.round(Number($('rW' + i).value)) || 0))); S.w = w; logEv(S, 'Đổi trọng số', w.join(' ')); save(); render(); toast('Đã lưu trọng số cho buổi này.'); },
+    saveW: () => { const w = curW('r'); S.w = w; logEv(S, 'Đổi trọng số', `${presetName(w, c)}: ${w.join(' ')}`); save(); render(); toast(`Đã lưu trọng số (${presetName(w, c)}) cho buổi này.`); },
     share: () => shareSession(c, S),
     shareLink: () => shareLink(c, S),
     finSes: () => endSessionAsk(c, S),
@@ -1411,7 +1455,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
 }
-window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, logData, encodeLog, decodeLog, lockCount, balTag, sessionImage, clubImage, honors, sesOrder };
+window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, PRESETS, presetName, logData, encodeLog, decodeLog, lockCount, balTag, sessionImage, clubImage, honors, sesOrder };
 </script>
 </body>
 </html>
