@@ -37,6 +37,27 @@
   .crumb button { border: 0; background: rgba(0,0,0,.25); color: #fff; border-radius: 999px; padding: 3px 12px; cursor: pointer; font-weight: 600; }
   .wrap { max-width: 560px; margin: -26px auto 0; padding: 0 12px 110px; position: relative; }
   .wrap.wide { max-width: 980px; }
+  .ch { width: 100%; height: auto; display: block; touch-action: pan-y; }
+  .ch text { fill: var(--muted); font-size: 10px; font-family: inherit; }
+  .ch text.lb { fill: var(--text); font-size: 11px; } .ch text.v { fill: var(--text); font-size: 10.5px; font-weight: 700; }
+  .ch .gr { stroke: #253049; stroke-width: 1; } .ch .ax { stroke: #3a4660; stroke-width: 1.5; } .ch .cross { stroke: #8f9bb3; stroke-width: 1; stroke-dasharray: 3 3; }
+  .ch .hit { cursor: pointer; }
+  .tip { position: fixed; z-index: 60; display: none; pointer-events: none; background: #0b1120; border: 1px solid #3a4660; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 8px 24px rgba(0,0,0,.45); max-width: 260px; }
+  .tip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; text-align: center; min-width: 0; }
+  .tile b { display: block; font-size: 19px; } .tile span { display: block; font-size: 11px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; color: var(--muted); }
+  .chip.on { color: var(--text); border-color: #3b82f6; } .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .honors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hon { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-width: 0; }
+  .hon .t { font-weight: 800; color: #93c5fd; font-size: 14px; }
+  .hr { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; cursor: pointer; } .hr .grow { min-width: 0; overflow-wrap: anywhere; }
+  .m { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: #253049; flex: none; }
+  .m.m0 { background: #b45309; color: #fff; }
+  .gl .mid.w { color: #86efac; } .gl .mid.l { color: #fca5a5; }
+  @media (max-width: 360px) { .honors { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
   .card h3 { margin: 0 0 10px; font-size: 15px; }
   .muted { color: var(--muted); } .small { font-size: 13px; } .tiny { font-size: 12px; }
@@ -167,7 +188,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 
 // ================= HẰNG SỐ =================
 const W_DEF = [10, 10, 10, 10, 10, 5, 5, 5, 5];
@@ -291,7 +312,8 @@ function route() {
   if (h[0] === 'c' && club(h[1])) {
     const c = club(h[1]);
     if (h[2] === 's') { const s = c.sessions.find((x) => x.id === h[3]); if (s && s.status !== 'upcoming') return { club: c, ses: s }; }
-    return { club: c, tab: ['players', 'sessions', 'settings'].includes(h[2]) ? h[2] : 'players' };
+    if (h[2] === 'p') { const p = player(c, h[3]); if (p) return { club: c, prof: p }; }
+    return { club: c, tab: ['players', 'sessions', 'stats', 'settings'].includes(h[2]) ? h[2] : 'players' };
   }
   return { club: null };
 }
@@ -319,11 +341,18 @@ function render() {
     app.innerHTML = viewSession(c, r.ses);
     return;
   }
+  if (r.prof) {
+    $('crumb').innerHTML = `<button data-a="backProf">‹ ${esc(c.name)}</button>`;
+    $('title').textContent = r.prof.name;
+    $('sub').textContent = `${r.prof.gender === 'F' ? 'Nữ' : 'Nam'} · Strength ${fix(r.prof.strength, 2)} · ${levelOf(r.prof.strength)}`;
+    app.innerHTML = viewProfile(c, r.prof);
+    return;
+  }
   $('crumb').innerHTML = '<button data-a="home">‹ Tất cả CLB</button>';
   $('title').textContent = c.name;
   $('sub').textContent = `${c.players.length} thành viên · ${playedSessions(c)} buổi đã chơi`;
-  const tabs = `<div class="tabs">${[['players', 'Thành viên'], ['sessions', 'Buổi đánh'], ['settings', 'Cài đặt']].map(([k, l]) => `<button data-a="tab" data-t="${k}" class="${r.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  app.innerHTML = tabs + (r.tab === 'players' ? viewPlayers(c) : r.tab === 'sessions' ? viewSessions(c) : viewSettings(c));
+  const tabs = `<div class="tabs">${[['players', 'Thành viên'], ['sessions', 'Buổi'], ['stats', 'Thống kê'], ['settings', 'Cài đặt']].map(([k, l]) => `<button data-a="tab" data-t="${k}" class="${r.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  app.innerHTML = tabs + (r.tab === 'players' ? viewPlayers(c) : r.tab === 'sessions' ? viewSessions(c) : r.tab === 'stats' ? viewStats(c) : viewSettings(c));
 }
 
 function viewHome() {
@@ -354,13 +383,13 @@ function viewPlayers(c) {
   const cs = clubStats(c);
   const rows = list.map((p) => {
     const d = derived(cs[p.id]);
-    return `<tr><td class="nm" data-a="editP" data-id="${p.id}">${esc(p.name)}</td><td class="l">${p.gender}</td><td>${d.sessions}</td><td>${d.games}</td><td>${fix(d.gs, 1)}</td><td>${fix(d.win, 1)}</td><td>${fix(d.wplus, 1)}</td><td>${fix(d.lminus, 1)}</td><td><b>${fix(p.strength, 2)}</b></td><td>${p.ps}</td><td>${p.pd}</td><td>${p.px}</td><td class="l">${nm(p.dp)}</td><td class="l">${nm(p.xp)}</td></tr>`;
+    return `<tr><td class="nm" data-a="prof" data-id="${p.id}">${esc(p.name)}</td><td class="l">${p.gender}</td><td>${d.sessions}</td><td>${d.games}</td><td>${fix(d.gs, 1)}</td><td>${fix(d.win, 1)}</td><td>${fix(d.wplus, 1)}</td><td>${fix(d.lminus, 1)}</td><td><b>${fix(p.strength, 2)}</b></td><td>${p.ps}</td><td>${p.pd}</td><td>${p.px}</td><td class="l">${nm(p.dp)}</td><td class="l">${nm(p.xp)}</td></tr>`;
   }).join('');
   return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px">
       <button class="btn pri" data-a="newP">＋ Thêm thành viên</button>
       <div class="row small"><span class="muted">Sắp xếp</span><div class="seg" style="margin:0"><button data-a="sort" data-s="name" class="${sortBy === 'name' ? 'on' : ''}">Tên</button><button data-a="sort" data-s="strength" class="${sortBy === 'strength' ? 'on' : ''}">Strength</button></div></div></div>
     ${list.length ? `<div class="tblwrap"><table class="st"><thead><tr><th>Name</th><th>M/F</th><th>Sessions</th><th>Games</th><th>G/S</th><th>Win%</th><th>W+</th><th>L-</th><th>Strength</th><th>S</th><th>D</th><th>X</th><th style="text-align:left">DP</th><th style="text-align:left">XP</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="hint" style="margin-top:8px">Chạm vào tên để sửa. Vuốt ngang để xem hết cột. S/D/X: 0 = No, 1 = Relaxed/Social, 2 = Balanced, 3 = Challenging/Competitive. DP/XP: partner ưa thích đánh đôi / đôi nam nữ. Win% tính hòa là ½ trận thắng; W+ / L- là cách biệt điểm trung bình khi thắng / thua.</div>`
+    <div class="hint" style="margin-top:8px">Chạm vào tên để xem hồ sơ và sửa. Vuốt ngang để xem hết cột. S/D/X: 0 = No, 1 = Relaxed/Social, 2 = Balanced, 3 = Challenging/Competitive. DP/XP: partner ưa thích đánh đôi / đôi nam nữ. Win% tính hòa là ½ trận thắng; W+ / L- là cách biệt điểm trung bình khi thắng / thua.</div>`
     : '<div class="empty">Chưa có thành viên.</div>'}</div>`;
 }
 
@@ -797,7 +826,7 @@ function viewSession(c, s) {
       <label class="f"><span>Time Limit</span><select id="rLim"><option value="0">Không</option>${Array.from({ length: 16 }, (_, i) => i + 5).map((v) => `<option value="${v}" ${v === s.run.timeLimit ? 'selected' : ''}>${v} phút</option>`).join('')}</select></label>
       <label class="f"><span>Sân</span><button class="btn block" data-a="addCt">＋ Add Extra Court</button></label></div></div>`;
   return `${top}
-  ${ro ? `<div class="card"><div class="bar"><span>${ST_LABEL[s.status]}</span><span><b>${Object.keys(s.run.ps).length}</b> người</span><span><b>${done.length}</b> trận</span>${s.startedAt && s.finishedAt ? `<span><b>${Math.round((s.finishedAt - s.startedAt) / 60000)}</b> phút</span>` : ''}</div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="share">Chia sẻ kết quả</button></div></div>` : `
+  ${ro ? `<div class="card"><div class="bar"><span>${ST_LABEL[s.status]}</span><span><b>${Object.keys(s.run.ps).length}</b> người</span><span><b>${done.length}</b> trận</span>${s.startedAt && s.finishedAt ? `<span><b>${Math.round((s.finishedAt - s.startedAt) / 60000)}</b> phút</span>` : ''}</div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="shareImg">Chia sẻ ảnh</button><button class="btn" data-a="share">Chia sẻ chữ</button></div></div>` : `
   <div class="card"><h3>Sân</h3><div class="courts">${s.run.courts.map(courtCard).join('')}</div></div>
   <div class="card"><h3>Up Next</h3>${upCards || '<div class="muted small">Chưa có trận nào được chọn.</div>'}${chooseBox}</div>
   <div class="card"><h3>Queue (${Q.length})</h3>${Q.length ? `<div class="qlist">${Q.map((id, i) => qItem(id, i, 'pause')).join('')}</div><div class="hint" style="margin-top:6px">Viền vàng: ${N} người đầu hàng đang được xét khi chọn trận.</div>` : '<div class="muted small">Hàng chờ trống.</div>'}
@@ -807,10 +836,11 @@ function viewSession(c, s) {
     </details></div>`}
   <div class="card"><h3>Games</h3>${counts}<div class="gl" style="margin-top:10px">${gl || '<div class="muted small">Chưa có trận.</div>'}</div></div>
   <div class="card"><h3>Player Stats</h3>${statTbl}<div class="hint" style="margin-top:6px">Played “1+1”: đã đánh 1, đang có 1 trận chọn sẵn / đang đánh. Played %, Mixing %: so với người cao nhất. W/L/D %: hòa tính ½. Avg: cách biệt điểm trung bình mỗi trận.</div></div>
+  ${sessionCharts(c, s)}
   ${ro ? '' : `<div class="card"><details><summary>Session Weightings</summary><div style="margin-top:10px">${W_INFO.map(([n, d], i) => `<div class="wt"><div><b>${i + 1}. ${n}</b><small>${d}</small></div><input type="number" inputmode="numeric" min="0" max="10" id="rW${i}" value="${s.w[i]}" aria-label="${n}"></div>`).join('')}
     <div class="row end" style="margin-top:8px"><button class="btn sm" data-a="saveW">Lưu trọng số</button></div><div class="hint">Áp dụng từ lần chọn trận kế tiếp.</div></div></details></div>`}
   <div class="card"><details><summary>Audit Trail (${s.log.length})</summary><div class="logl">${s.log.slice().reverse().map((e) => `<div><span class="tiny muted">${new Date(e.t).toLocaleTimeString('vi-VN')}</span> <b>${esc(e.ev)}</b>${e.d ? ` <span class="small muted">${esc(e.d)}</span>` : ''}</div>`).join('') || '<div class="muted">Chưa có sự kiện.</div>'}</div></details></div>
-  ${ro ? '' : '<div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn" data-a="share">Chia sẻ kết quả</button><button class="btn bad" data-a="finSes">Kết thúc buổi</button></div>'}`;
+  ${ro ? '' : '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="row"><button class="btn" data-a="shareImg">Chia sẻ ảnh</button><button class="btn" data-a="share">Chia sẻ chữ</button></div><button class="btn bad" data-a="finSes">Kết thúc buổi</button></div>'}`;
 }
 /** Hộp chọn 1 trong 3 cách chia đội cho 4 người. */
 function splitSheet(c, s, four, cur, title, onPick, extra) {
@@ -861,6 +891,295 @@ function finishSheet(c, s, g) {
   [{ label: 'Thôi', cls: 'ghost' }, { label: 'Confirm', cls: 'pri', fn: () => { finishGame(c, s, g, sa, sb, g.manual ? $('fRated').checked : true); } }]);
   if (g.manual) $('fRated').addEventListener('change', (e) => { $('fPrev').innerHTML = preview(e.target.checked); });
 }
+
+// ================= BIỂU ĐỒ (SVG tự vẽ, không cần mạng) =================
+// Màu: 4 slot categorical bản tối + cặp phân kỳ xanh/đỏ, đã chạy validator trên nền thẻ #141b2b.
+const SER = ['#338ced', '#e76624', '#00a888', '#d28e05'];
+const POS = '#338ced', NEG = '#eb6263';
+const VW = 340;
+const lineData = {};
+const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + '…' : String(s));
+const sgn = (x, n) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(n);
+function niceStep(span, n) { const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+function svgWrap(h, inner, label) { return `<svg class="ch" viewBox="0 0 ${VW} ${h}" role="img" aria-label="${esc(label || '')}">${inner}</svg>`; }
+function barR(x, y, w, h, col) { if (w <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${h - 2 * r}a${r},${r} 0 0 1 -${r},${r}h-${w - r}z" fill="${col}"/>`; }
+function barL(x, y, w, h, col) { if (w <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y}h-${w - r}a${r},${r} 0 0 0 -${r},${r}v${h - 2 * r}a${r},${r} 0 0 0 ${r},${r}h${w - r}z" fill="${col}"/>`; }
+function barU(x, y0, w, h, col) { if (h <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y0}v-${h - r}a${r},${r} 0 0 1 ${r},-${r}h${w - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${h - r}z" fill="${col}"/>`; }
+const hitAttrs = (r) => `class="hit" data-tip="${esc(r.tip || '')}"${r.tap ? ` data-a="${r.tap.a}" data-id="${r.tap.id}"` : ''}`;
+/** Thanh ngang, gốc 0. rows: [{label, v, tip, tap}] */
+function hbar(rows, o) {
+  o = o || {}; const L = 92, R = 44, rh = 24, top = 4, W = VW - L - R;
+  const maxV = Math.max(o.min || 1, ...rows.map((r) => r.v)), step = niceStep(maxV, 4), max = Math.ceil(maxV / step) * step;
+  const h = top + rows.length * rh + 18;
+  let s = '';
+  for (let t = 0; t <= max + 1e-9; t += step) { const x = L + W * t / max; s += `<line x1="${x}" x2="${x}" y1="${top}" y2="${top + rows.length * rh}" class="gr"/><text x="${x}" y="${h - 4}" text-anchor="middle">${+t.toFixed(2)}</text>`; }
+  rows.forEach((r, i) => {
+    const y = top + i * rh, bw = W * Math.max(0, r.v) / max;
+    s += `<g ${hitAttrs(r)}><rect x="0" y="${y}" width="${VW}" height="${rh}" fill="transparent"/><text x="${L - 6}" y="${y + rh / 2 + 4}" text-anchor="end" class="lb">${esc(trunc(r.label, 13))}</text>${barR(L, y + 5, bw, rh - 10, o.color || POS)}<text x="${L + bw + 4}" y="${y + rh / 2 + 4}" class="v">${esc(o.fmt ? o.fmt(r.v) : r.v)}</text></g>`;
+  });
+  return svgWrap(h, s, o.label);
+}
+/** Thanh phân kỳ quanh 0 (xanh = dương, đỏ = âm, luôn có dấu +/− ở nhãn). */
+function divbar(rows, o) {
+  o = o || {}; const L = 92, rh = 24, top = 4, pad = 40, half = (VW - L - 2 * pad) / 2, zx = L + pad + half;
+  const max = Math.max(0.01, ...rows.map((r) => Math.abs(r.v)));
+  const h = top + rows.length * rh + 6;
+  let s = `<line x1="${zx}" x2="${zx}" y1="${top}" y2="${top + rows.length * rh}" class="ax"/>`;
+  rows.forEach((r, i) => {
+    const y = top + i * rh, w = half * Math.abs(r.v) / max, cy = y + rh / 2 + 4;
+    s += `<g ${hitAttrs(r)}><rect x="0" y="${y}" width="${VW}" height="${rh}" fill="transparent"/><text x="${L - 6}" y="${cy}" text-anchor="end" class="lb">${esc(trunc(r.label, 13))}</text>`
+      + (r.v >= 0 ? `${barR(zx + 1, y + 5, w, rh - 10, POS)}<text x="${zx + w + 5}" y="${cy}" class="v">${sgn(r.v, 2) || '0'}</text>` : `${barL(zx - 1, y + 5, w, rh - 10, NEG)}<text x="${zx - w - 5}" y="${cy}" text-anchor="end" class="v">${sgn(r.v, 2)}</text>`) + '</g>';
+  });
+  return svgWrap(h, s, o.label);
+}
+/** Cột đứng, gốc 0. cols: [{label, v, tip}] */
+function vbar(cols, o) {
+  o = o || {}; const L = 26, R = 6, T = 14, B = 22, H = 150, W = VW - L - R;
+  const maxV = Math.max(1, ...cols.map((x) => x.v)), step = Math.max(1, niceStep(maxV, 4)), max = Math.ceil(maxV / step) * step;
+  const bw = W / cols.length, gap = Math.min(10, bw * 0.3);
+  let s = '';
+  for (let t = 0; t <= max; t += step) { const y = T + H * (1 - t / max); s += `<line x1="${L}" x2="${VW - R}" y1="${y}" y2="${y}" class="${t ? 'gr' : 'ax'}"/><text x="${L - 4}" y="${y + 3.5}" text-anchor="end">${t}</text>`; }
+  const every = Math.ceil(cols.length / 8);
+  cols.forEach((x, i) => {
+    const bx = L + i * bw + gap / 2, bh = H * x.v / max;
+    s += `<g ${hitAttrs(x)}><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H}" fill="transparent"/>${barU(bx, T + H, bw - gap, bh, o.color || POS)}${cols.length <= 12 ? `<text x="${bx + (bw - gap) / 2}" y="${T + H - bh - 4}" text-anchor="middle" class="v">${x.v}</text>` : ''}</g>`;
+    if (i % every === 0) s += `<text x="${bx + (bw - gap) / 2}" y="${T + H + 15}" text-anchor="middle">${esc(x.label)}</text>`;
+  });
+  return svgWrap(T + H + B, s, o.label);
+}
+/** Đường theo thời gian. series: [{name, vals:[number|null], color}] — có tooltip + đường dọc khi chạm. */
+function lineChart(id, labels, series, o) {
+  o = o || {}; const L = 30, R = series.length > 1 ? 62 : 14, T = 10, H = 160, B = 22, W = VW - L - R;
+  const all = series.flatMap((x) => x.vals).filter((v) => v != null);
+  if (!all.length) return '<div class="muted small">Chưa có dữ liệu.</div>';
+  let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 2) { lo -= 1; hi += 1; }
+  const step = niceStep(hi - lo, 4); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const n = labels.length, xs = labels.map((_, i) => L + (n === 1 ? W / 2 : W * i / (n - 1)));
+  const Y = (v) => T + H * (1 - (v - lo) / (hi - lo));
+  let s = '';
+  for (let t = lo; t <= hi + 1e-9; t += step) s += `<line x1="${L}" x2="${L + W}" y1="${Y(t)}" y2="${Y(t)}" class="gr"/><text x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${+t.toFixed(1)}</text>`;
+  const every = Math.ceil(n / 6);
+  labels.forEach((lb, i) => { if (i % every === 0 || i === n - 1) s += `<text x="${xs[i]}" y="${T + H + 15}" text-anchor="middle">${esc(lb)}</text>`; });
+  const ends = [];
+  series.forEach((sr) => {
+    let d = '', pen = false;
+    sr.vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${xs[i].toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
+    s += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const dots = n <= 14;
+    sr.vals.forEach((v, i) => { if (v != null && (dots || i === n - 1)) s += `<circle cx="${xs[i]}" cy="${Y(v)}" r="4" fill="${sr.color}" stroke="var(--card)" stroke-width="2"/>`; });
+    let li = sr.vals.length - 1; while (li >= 0 && sr.vals[li] == null) li--;
+    if (li >= 0 && series.length > 1) ends.push({ y: Y(sr.vals[li]), x: xs[li], name: sr.name });
+  });
+  ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 12) ends[i].y = ends[i - 1].y + 12;
+  ends.forEach((e) => { s += `<text x="${L + W + 6}" y="${e.y + 3.5}" class="lb">${esc(trunc(e.name, 9))}</text>`; });
+  s += `<line id="${id}-x" x1="0" x2="0" y1="${T}" y2="${T + H}" class="cross" visibility="hidden"/><rect class="hov" data-lc="${id}" x="${L - 10}" y="0" width="${W + 20}" height="${T + H + B}" fill="transparent"/>`;
+  lineData[id] = { xs, labels, series, fmt: o.fmt || ((v) => v.toFixed(2)) };
+  return svgWrap(T + H + B, s, o.label);
+}
+// ----- tooltip -----
+const tipEl = document.createElement('div'); tipEl.className = 'tip'; document.body.appendChild(tipEl);
+function showTip(html, x, y) {
+  tipEl.innerHTML = html; tipEl.style.display = 'block';
+  const r = tipEl.getBoundingClientRect();
+  tipEl.style.left = Math.max(6, Math.min(innerWidth - r.width - 6, x - r.width / 2)) + 'px';
+  tipEl.style.top = (y - r.height - 14 < 6 ? y + 18 : y - r.height - 14) + 'px';
+}
+function hideTip() { tipEl.style.display = 'none'; document.querySelectorAll('.cross').forEach((l) => l.setAttribute('visibility', 'hidden')); }
+function onPointer(e) {
+  const hov = e.target.closest && e.target.closest('.hov');
+  if (hov) {
+    const dd = lineData[hov.dataset.lc], svg = hov.ownerSVGElement; if (!dd) return;
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const x = pt.matrixTransform(svg.getScreenCTM().inverse()).x;
+    let i = 0; dd.xs.forEach((v, k) => { if (Math.abs(v - x) < Math.abs(dd.xs[i] - x)) i = k; });
+    const ln = svg.querySelector(`#${hov.dataset.lc}-x`); ln.setAttribute('x1', dd.xs[i]); ln.setAttribute('x2', dd.xs[i]); ln.setAttribute('visibility', 'visible');
+    showTip(`<b>${esc(dd.labels[i])}</b>` + dd.series.map((sr) => `<div><i style="background:${sr.color}"></i>${esc(sr.name)}: <b>${sr.vals[i] == null ? '—' : esc(dd.fmt(sr.vals[i]))}</b></div>`).join(''), e.clientX, e.clientY);
+    return;
+  }
+  const h = e.target.closest && e.target.closest('[data-tip]');
+  if (h && h.dataset.tip) { showTip(esc(h.dataset.tip).replace(/\n/g, '<br>'), e.clientX, e.clientY); return; }
+  hideTip();
+}
+document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') onPointer(e); });
+document.addEventListener('pointerdown', onPointer);
+window.addEventListener('scroll', hideTip, { passive: true });
+
+// ================= SỐ LIỆU CLB =================
+const sesKey = (s) => s.date + ' ' + (s.time || '');
+const ddmm = (s) => { const [y, m, d] = s.date.split('-'); return `${d}/${m}`; };
+function sesOrder(c) { return c.sessions.filter((s) => s.status !== 'upcoming' && s.run).sort((a, b) => sesKey(a).localeCompare(sesKey(b)) || (a.startedAt || 0) - (b.startedAt || 0)); }
+function strengthAt(p, T) { let v = p.history.length ? p.history[0].s : p.strength; for (const h of p.history) { if (h.t <= T) v = h.s; else break; } return v; }
+const doneGames = (c) => sesOrder(c).flatMap((s) => (s.games || []).filter((g) => g.status === 'done').map((g) => Object.assign({ ses: s }, g)));
+function honors(c) {
+  const cs = clubStats(c), P = c.players;
+  const win = P.map((p) => ({ p, d: derived(cs[p.id]) })).filter((x) => x.d.games >= 10).sort((a, b) => b.d.win - a.d.win || b.d.games - a.d.games).slice(0, 3)
+    .map((x) => ({ name: x.p.name, id: x.p.id, val: fix(x.d.win, 1) + '%', sub: `${x.d.games} trận` }));
+  const ses = P.map((p) => ({ p, n: (cs[p.id] || {}).sessions || 0, g: (cs[p.id] || {}).games || 0 })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || b.g - a.g).slice(0, 3)
+    .map((x) => ({ name: x.p.name, id: x.p.id, val: x.n + ' buổi', sub: `${x.g} trận` }));
+  const gain = {}, pair = {};
+  doneGames(c).forEach((g) => {
+    Object.keys(g.delta || {}).forEach((id) => { gain[id] = (gain[id] || 0) + g.delta[id]; });
+    if (!g.rated) return;
+    [[g.a, g.sa - g.sb], [g.b, g.sb - g.sa]].forEach(([t, m]) => { const k = t.slice().sort().join('|'), x = pair[k] || (pair[k] = { ids: t.slice().sort(), g: 0, w: 0, d: 0 }); x.g++; if (m > 0) x.w++; else if (m === 0) x.d++; });
+  });
+  const imp = P.filter((p) => gain[p.id] > 0).sort((a, b) => gain[b.id] - gain[a.id]).slice(0, 3).map((p) => ({ name: p.name, id: p.id, val: sgn(gain[p.id], 2), sub: `nay ${fix(p.strength, 2)}` }));
+  const pr = Object.values(pair).filter((x) => x.g >= 3 && x.ids.every((id) => player(c, id))).map((x) => Object.assign(x, { pct: 100 * (x.w + x.d / 2) / x.g }))
+    .sort((a, b) => b.pct - a.pct || b.g - a.g).slice(0, 3).map((x) => ({ name: x.ids.map((id) => pname(c, id)).join(' + '), val: fix(x.pct, 0) + '%', sub: `${x.g} trận cùng nhau` }));
+  return [
+    ['Win% cao nhất', 'Tối thiểu 10 trận tính điểm', win],
+    ['Chăm nhất', 'Nhiều buổi nhất', ses],
+    ['Tiến bộ nhất', 'Tổng Strength cộng được qua các trận', imp],
+    ['Cặp đôi ăn ý', 'Win% khi đánh cùng nhau, tối thiểu 3 trận', pr],
+  ];
+}
+let statSel = {}, perSes = 'people';
+function viewStats(c) {
+  const order = sesOrder(c), cs = clubStats(c), games = doneGames(c);
+  const present = order.map((s) => Object.keys(s.run.ps).length);
+  const tiles = [[order.length, 'buổi'], [games.length, 'trận'], [c.players.length, 'thành viên'], [order.length ? fix(present.reduce((a, b) => a + b, 0) / order.length, 1) : '—', 'người / buổi']];
+  const rank = c.players.slice().sort((a, b) => b.strength - a.strength);
+  const rankSvg = rank.length ? hbar(rank.map((p) => { const d = derived(cs[p.id]); return { label: p.name, v: p.strength, tip: `${p.name}\nStrength ${fix(p.strength, 2)} · ${levelOf(p.strength)}\n${d.sessions} buổi · ${d.games} trận${d.win != null ? ` · Win ${fix(d.win, 1)}%` : ''}`, tap: { a: 'prof', id: p.id } }; }), { fmt: (v) => fix(v, 1), min: 50, label: 'Bảng xếp hạng Strength' }) : '<div class="empty">Chưa có thành viên.</div>';
+  // Strength theo buổi: tối đa 4 người
+  let sel = (statSel[c.id] || []).filter((id) => player(c, id));
+  if (!statSel[c.id]) sel = c.players.slice().sort((a, b) => ((cs[b.id] || {}).games || 0) - ((cs[a.id] || {}).games || 0) || b.strength - a.strength).slice(0, Math.min(4, c.players.length)).map((p) => p.id);
+  statSel[c.id] = sel;
+  const labels = ['Đầu', ...order.map(ddmm)];
+  const series = sel.map((id, i) => { const p = player(c, id); return { name: p.name, color: SER[i], vals: [order.length ? strengthAt(p, (order[0].startedAt || 0) - 1) : p.strength, ...order.map((s) => (s.run.ps[id] ? strengthAt(p, s.finishedAt || Date.now()) : null))] }; });
+  // giữ đường liền: người vắng buổi thì lấy giá trị cũ
+  series.forEach((sr, k) => { const p = player(c, sel[k]); sr.vals = sr.vals.map((v, i) => (v != null || i === 0 ? v : strengthAt(p, order[i - 1].finishedAt || Date.now()))); });
+  const chips = c.players.slice().sort((a, b) => a.name.localeCompare(b.name, 'vi')).map((p) => { const i = sel.indexOf(p.id); return `<button class="chip ${i >= 0 ? 'on' : ''}" data-a="selP" data-id="${p.id}">${i >= 0 ? `<i style="background:${SER[i]}"></i>` : ''}${esc(p.name)}</button>`; }).join('');
+  const last = order.slice(-12);
+  const cols = last.map((s) => { const n = Object.keys(s.run.ps).length, g = s.games.filter((x) => x.status === 'done').length; return { label: ddmm(s), v: perSes === 'people' ? n : g, tip: `${sesName(s)}\n${n} người · ${g} trận` }; });
+  const hb = honors(c).map(([t, sub, list]) => `<div class="hon"><div class="t">${t}</div><div class="tiny muted">${sub}</div>${list.length ? list.map((x, i) => `<div class="hr" ${x.id ? `data-a="prof" data-id="${x.id}"` : ''}><span class="m m${i}">${i + 1}</span><span class="grow">${esc(x.name)}<div class="tiny muted">${esc(x.sub)}</div></span><b>${esc(x.val)}</b></div>`).join('') : '<div class="tiny muted" style="margin-top:6px">Chưa đủ dữ liệu.</div>'}</div>`).join('');
+  return `<div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Bảng xếp hạng Strength</h3><button class="btn sm" data-a="shareClubImg">Chia sẻ ảnh</button></div>${rankSvg}<div class="hint">Chạm vào một người để xem hồ sơ.</div></div>
+  <div class="card"><h3>Strength theo buổi</h3><div class="chips">${chips}</div>${order.length ? lineChart('lcClub', labels, series, { label: 'Strength theo buổi' }) : '<div class="empty">Chưa có buổi nào đã chơi.</div>'}<div class="hint">Chọn tối đa 4 người để so. Mỗi điểm là Strength lúc kết thúc buổi.</div></div>
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Mỗi buổi</h3><div class="seg" style="margin:0"><button data-a="perSes" data-v="people" class="${perSes === 'people' ? 'on' : ''}">Số người</button><button data-a="perSes" data-v="games" class="${perSes === 'games' ? 'on' : ''}">Số trận</button></div></div>${cols.length ? vbar(cols, { label: perSes === 'people' ? 'Số người mỗi buổi' : 'Số trận mỗi buổi', color: perSes === 'people' ? POS : SER[2] }) : '<div class="empty">Chưa có buổi nào đã chơi.</div>'}${order.length > 12 ? '<div class="hint">12 buổi gần nhất.</div>' : ''}</div>
+  <div class="card"><h3>Bảng vinh danh</h3><div class="honors">${hb}</div></div>`;
+}
+function viewProfile(c, p) {
+  const cs = clubStats(c), d = derived(cs[p.id]), order = sesOrder(c).filter((s) => s.run.ps[p.id]);
+  const mine = doneGames(c).filter((g) => g.a.includes(p.id) || g.b.includes(p.id));
+  const tiles = [[fix(p.strength, 2), levelOf(p.strength)], [d.sessions, 'buổi'], [d.games, 'trận tính điểm'], [d.win == null ? '—' : fix(d.win, 1) + '%', 'Win%']];
+  const labels = ['Đầu', ...order.map(ddmm)];
+  const vals = [order.length ? strengthAt(p, (order[0].startedAt || 0) - 1) : p.strength, ...order.map((s) => strengthAt(p, s.finishedAt || Date.now()))];
+  const rows = order.slice().reverse().map((s) => {
+    const gs = mine.filter((g) => g.ses === s || g.ses.id === s.id); let w = 0, l = 0, dr = 0, sd = 0;
+    gs.forEach((g) => { const m = g.a.includes(p.id) ? g.sa - g.sb : g.sb - g.sa; if (m > 0) w++; else if (m < 0) l++; else dr++; sd += (g.delta && g.delta[p.id]) || 0; });
+    return `<tr><td class="l">${esc(ddmm(s))}${s.status === 'active' ? ' <span class="pill green">đang</span>' : ''}</td><td>${gs.length}</td><td>${w}-${l}-${dr}</td><td>${sd ? sgn(sd, 2) : '0'}</td></tr>`;
+  }).join('');
+  const rel = (fn) => { const m = {}; mine.forEach((g) => { const meA = g.a.includes(p.id), my = meA ? g.a : g.b, op = meA ? g.b : g.a, mg = meA ? g.sa - g.sb : g.sb - g.sa; fn(my, op).forEach((id) => { const x = m[id] || (m[id] = { g: 0, w: 0, d: 0 }); x.g++; if (mg > 0) x.w++; else if (!mg) x.d++; }); }); return Object.entries(m).filter(([id]) => player(c, id)).sort((a, b) => b[1].g - a[1].g || a[0].localeCompare(b[0])).slice(0, 8); };
+  const relTbl = (list, h) => (list.length ? `<table class="st"><thead><tr><th>${h}</th><th>Trận</th><th>Thắng%</th></tr></thead><tbody>${list.map(([id, x]) => `<tr><td data-a="prof" data-id="${id}" class="nm">${esc(pname(c, id))}</td><td>${x.g}</td><td>${fix(100 * (x.w + x.d / 2) / x.g, 0)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted small">Chưa có trận.</div>');
+  const recent = mine.slice(-10).reverse().map((g) => { const meA = g.a.includes(p.id), my = meA ? g.a : g.b, op = meA ? g.b : g.a, f = meA ? g.sa : g.sb, a = meA ? g.sb : g.sa, dl = g.delta && g.delta[p.id];
+    return `<div class="g"><div>${esc(team(c, my))}</div><div class="mid ${f > a ? 'w' : f < a ? 'l' : ''}">${f} - ${a}</div><div class="r">${esc(team(c, op))}</div><div class="tagline">${esc(ddmm(g.ses))} · ${f > a ? 'Thắng' : f < a ? 'Thua' : 'Hòa'}${g.manual ? ' · tự chọn' : ''}${!g.rated ? ' · không tính Strength' : dl ? ` · Strength ${sgn(dl, 2)}` : ''}</div></div>`; }).join('');
+  return `<div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>
+  <div class="card"><h3>Strength theo buổi</h3>${order.length ? lineChart('lcP', labels, [{ name: p.name, color: SER[0], vals }], { label: 'Strength của ' + p.name }) : '<div class="empty">Chưa chơi buổi nào.</div>'}<div class="hint">Strength ban đầu ${fix(p.initial != null ? p.initial : (p.history[0] || {}).s, 1)} · W+ ${fix(d.wplus, 1) || '—'} · L- ${fix(d.lminus, 1) || '—'} · ${d.gs != null ? fix(d.gs, 1) + ' trận/buổi' : ''}</div></div>
+  <div class="card"><h3>Theo từng buổi</h3>${rows ? `<div class="tblwrap"><table class="st"><thead><tr><th>Buổi</th><th>Trận</th><th>T-B-H</th><th>Strength ±</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="muted small">Chưa có.</div>'}</div>
+  <div class="card"><h3>Hay đánh cùng</h3>${relTbl(rel((my) => my.filter((x) => x !== p.id)), 'Partner')}<h3 style="margin-top:14px">Hay gặp</h3>${relTbl(rel((my, op) => op), 'Đối thủ')}<div class="hint">Tính mọi trận đã đánh, kể cả trận tự chọn.</div></div>
+  <div class="card"><h3>Trận gần đây</h3><div class="gl">${recent || '<div class="muted small">Chưa có trận.</div>'}</div></div>
+  <div class="row"><button class="btn" data-a="editP" data-id="${p.id}">Sửa thông tin</button></div>`;
+}
+function sessionCharts(c, s) {
+  const st = sesStats(c, s), ids = Object.keys(st).filter((id) => player(c, id));
+  if (!s.games.some((g) => g.status === 'done')) return '';
+  const byG = ids.slice().sort((a, b) => st[b].played - st[a].played || pname(c, a).localeCompare(pname(c, b), 'vi'));
+  const sd = ids.filter((id) => st[id].played).sort((a, b) => st[b].sd - st[a].sd || pname(c, a).localeCompare(pname(c, b), 'vi'));
+  return `<div class="card"><h3>Số trận mỗi người</h3>${hbar(byG.map((id) => ({ label: pname(c, id), v: st[id].played, tip: `${pname(c, id)}: ${st[id].played} trận · ${st[id].w}T ${st[id].l}B ${st[id].d}H`, tap: { a: 'prof', id } })), { min: 4, label: 'Số trận mỗi người' })}</div>
+  <div class="card"><h3>Strength ± trong buổi</h3>${divbar(sd.map((id) => ({ label: pname(c, id), v: Math.round(st[id].sd * 100) / 100, tip: `${pname(c, id)}: ${sgn(st[id].sd, 2) || '0'} · nay ${fix(pstr(c, id), 2)}`, tap: { a: 'prof', id } })), { label: 'Strength thay đổi trong buổi' })}<div class="hint">Xanh: tăng, đỏ: giảm. Trận tự chọn không tính Strength thì không làm thay đổi.</div></div>`;
+}
+
+// ================= ẢNH CHIA SẺ (vẽ canvas, không cần mạng) =================
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+function cvText(x, t, X, Y, o) { x.font = `${o.w || 400} ${o.s || 28}px ${FONT}`; x.fillStyle = o.c || '#e7ebf3'; x.textAlign = o.a || 'left'; x.textBaseline = 'alphabetic'; let s = String(t); if (o.max) { while (s.length > 1 && x.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; } x.fillText(s, X, Y); }
+function cvRound(x, X, Y, w, h, r, fill) { r = Math.max(0, Math.min(r, w / 2, h / 2)); if (w <= 0) return; x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); x.fillStyle = fill; x.fill(); }
+function cvBase(h, title, sub, top) {
+  const W = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = h; const x = cv.getContext('2d');
+  x.fillStyle = '#0b1120'; x.fillRect(0, 0, W, h);
+  const gr = x.createLinearGradient(0, 0, W, 300); gr.addColorStop(0, '#1d4ed8'); gr.addColorStop(1, '#0e7490'); x.fillStyle = gr; x.fillRect(0, 0, W, 300);
+  x.globalAlpha = 0.16; x.fillStyle = '#fff'; [[54, 0, 3, 300], [W - 57, 0, 3, 300], [324, 0, 3, 300], [W - 327, 0, 3, 300], [54, 150, W - 108, 3]].forEach((r) => x.fillRect(...r));
+  x.setLineDash([14, 10]); x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); x.moveTo(W / 2, 0); x.lineTo(W / 2, 300); x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
+  cvText(x, top, W / 2, 92, { s: 30, w: 600, a: 'center', c: '#dbeafe', max: 960 });
+  cvText(x, title, W / 2, 158, { s: 54, w: 800, a: 'center', c: '#fff', max: 980 });
+  cvText(x, sub, W / 2, 214, { s: 30, w: 500, a: 'center', c: '#e0f2fe', max: 980 });
+  return { cv, x, W };
+}
+function sessionImage(c, s) {
+  const st = sesStats(c, s), ids = Object.keys(st).filter((id) => player(c, id)), done = s.games.filter((g) => g.status === 'done');
+  const shown = done.slice(0, 22), sdIds = ids.filter((id) => st[id].played).sort((a, b) => st[b].sd - st[a].sd).slice(0, 16);
+  const top = (f) => ids.slice().sort((a, b) => f(st[b]) - f(st[a]))[0];
+  const hi = [];
+  if (done.length) {
+    const tw = top((x) => x.w + x.d / 2), ts = top((x) => x.sd), tp = top((x) => x.played);
+    hi.push(['Thắng nhiều nhất', pname(c, tw), `${st[tw].w} trận thắng`]);
+    if (st[ts].sd > 0) hi.push(['Strength tăng nhất', pname(c, ts), sgn(st[ts].sd, 2)]);
+    hi.push(['Đánh nhiều nhất', pname(c, tp), `${st[tp].played} trận`]);
+  }
+  const h = 300 + 40 + (hi.length ? 200 : 0) + 80 + shown.length * 62 + (done.length > shown.length ? 50 : 0) + (sdIds.length ? 100 + sdIds.length * 46 : 0) + 110;
+  const mn = s.startedAt && s.finishedAt ? Math.round((s.finishedAt - s.startedAt) / 60000) : 0, mins = mn > 0 ? ` · ${mn} phút` : '';
+  const { cv, x, W } = cvBase(h, sesName(s), `${ids.length} người · ${done.length} trận${mins}`, c.name);
+  let y = 340;
+  if (hi.length) {
+    const bw = (W - 80 - (hi.length - 1) * 20) / hi.length;
+    hi.forEach(([t, n, v], i) => { const X = 40 + i * (bw + 20); cvRound(x, X, y, bw, 170, 22, '#141b2b'); cvText(x, t, X + bw / 2, y + 48, { s: 26, c: '#8f9bb3', a: 'center', max: bw - 30 }); cvText(x, n, X + bw / 2, y + 104, { s: 38, w: 800, a: 'center', max: bw - 30 }); cvText(x, v, X + bw / 2, y + 146, { s: 28, w: 600, a: 'center', c: '#93c5fd', max: bw - 30 }); });
+    y += 200;
+  }
+  cvText(x, 'Kết quả', 40, y + 40, { s: 34, w: 800 }); y += 70;
+  shown.forEach((g, i) => {
+    if (i % 2 === 0) cvRound(x, 30, y - 6, W - 60, 58, 14, '#141b2b');
+    const aw = g.sa > g.sb, bw2 = g.sb > g.sa;
+    cvText(x, team(c, g.a), W / 2 - 90, y + 33, { s: 28, w: aw ? 800 : 400, a: 'right', c: aw ? '#fff' : '#a3aec4', max: 390 });
+    cvText(x, `${g.sa} - ${g.sb}`, W / 2, y + 34, { s: 32, w: 800, a: 'center', c: '#fff' });
+    cvText(x, team(c, g.b), W / 2 + 90, y + 33, { s: 28, w: bw2 ? 800 : 400, c: bw2 ? '#fff' : '#a3aec4', max: 390 });
+    y += 62;
+  });
+  if (done.length > shown.length) { cvText(x, `+ ${done.length - shown.length} trận nữa`, W / 2, y + 30, { s: 26, c: '#8f9bb3', a: 'center' }); y += 50; }
+  if (sdIds.length) {
+    y += 30; cvText(x, 'Strength ± trong buổi', 40, y + 40, { s: 34, w: 800 }); y += 70;
+    const max = Math.max(0.01, ...sdIds.map((id) => Math.abs(st[id].sd))), zx = 640, half = 300;
+    x.fillStyle = '#3a4660'; x.fillRect(zx - 1, y - 4, 2, sdIds.length * 46);
+    sdIds.forEach((id) => { const v = st[id].sd, w = half * Math.abs(v) / max;
+      cvText(x, pname(c, id), 300, y + 30, { s: 28, a: 'right', max: 260 });
+      if (w > 0) cvRound(x, v >= 0 ? zx + 2 : zx - 2 - w, y + 8, w, 28, 8, v >= 0 ? POS : NEG);
+      cvText(x, sgn(v, 2) || '0', v >= 0 ? zx + w + 12 : zx - w - 12, y + 31, { s: 26, w: 700, a: v >= 0 ? 'left' : 'right' });
+      y += 46; });
+  }
+  cvText(x, `Xếp trận CLB · ${new Date().toLocaleDateString('vi-VN')}`, W / 2, h - 44, { s: 24, c: '#64748b', a: 'center' });
+  return cv;
+}
+function clubImage(c) {
+  const cs = clubStats(c), rank = c.players.slice().sort((a, b) => b.strength - a.strength).slice(0, 24), hon = honors(c).filter((x) => x[2].length);
+  const h = 300 + 40 + 70 + rank.length * 50 + (hon.length ? 60 + Math.ceil(hon.length / 2) * 250 : 0) + 100;
+  const { cv, x, W } = cvBase(h, 'Bảng xếp hạng Strength', `${c.players.length} thành viên · ${sesOrder(c).length} buổi`, c.name);
+  let y = 350;
+  cvText(x, '#', 60, y + 30, { s: 24, c: '#8f9bb3', a: 'center' }); cvText(x, 'Strength', 1040, y + 30, { s: 24, c: '#8f9bb3', a: 'right' }); y += 60;
+  const max = Math.max(50, ...rank.map((p) => p.strength));
+  rank.forEach((p, i) => {
+    if (i % 2 === 0) cvRound(x, 30, y - 4, W - 60, 48, 12, '#141b2b');
+    cvText(x, i + 1, 60, y + 30, { s: 26, w: 700, a: 'center', c: i < 3 ? '#fde68a' : '#a3aec4' });
+    cvText(x, p.name, 100, y + 30, { s: 28, w: 600, max: 300 });
+    const d = derived(cs[p.id]); cvText(x, `${d.sessions} buổi`, 520, y + 30, { s: 22, c: '#8f9bb3', a: 'right' });
+    cvRound(x, 540, y + 10, 380 * p.strength / max, 22, 8, POS);
+    cvText(x, fix(p.strength, 1), 1040, y + 31, { s: 28, w: 800, a: 'right' });
+    y += 50;
+  });
+  if (hon.length) {
+    y += 30; cvText(x, 'Bảng vinh danh', 40, y + 30, { s: 34, w: 800 }); y += 60;
+    hon.forEach(([t, , list], i) => { const X = 40 + (i % 2) * 510, Y = y + Math.floor(i / 2) * 250; cvRound(x, X, Y, 490, 230, 22, '#141b2b'); cvText(x, t, X + 26, Y + 48, { s: 28, w: 800, c: '#93c5fd' });
+      list.forEach((r, k) => { cvText(x, `${k + 1}. ${r.name}`, X + 26, Y + 104 + k * 52, { s: 26, w: k ? 400 : 700, max: 330 }); cvText(x, r.val, X + 464, Y + 104 + k * 52, { s: 26, w: 800, a: 'right' }); }); });
+  }
+  cvText(x, `Xếp trận CLB · ${new Date().toLocaleDateString('vi-VN')}`, W / 2, h - 44, { s: 24, c: '#64748b', a: 'center' });
+  return cv;
+}
+async function shareCanvas(cv, fname) {
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  const file = new File([blob], fname, { type: 'image/png' }), url = URL.createObjectURL(blob);
+  const canFile = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  openSheet('Ảnh kết quả', `<img src="${url}" alt="Ảnh kết quả" style="width:100%;border-radius:12px;border:1px solid var(--line)"><div class="hint" style="margin-top:6px">${canFile ? 'Bấm Chia sẻ để gửi qua Zalo, Messenger… hoặc Lưu ảnh.' : 'Nhấn giữ ảnh để lưu, hoặc bấm Tải ảnh.'}</div>`,
+    [{ label: 'Đóng', cls: 'ghost' }, canFile
+      ? { label: 'Chia sẻ', cls: 'pri', fn: () => { navigator.share({ files: [file] }).catch(() => {}); } }
+      : { label: 'Tải ảnh', cls: 'pri', fn: () => { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); } }]);
+}
+const fileSlug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'xeptran';
 
 // ================= SAO LƯU =================
 async function backup() {
@@ -924,6 +1243,12 @@ document.addEventListener('click', (e) => {
     wDef: () => resetW(el.dataset.x),
     // ----- điều phối -----
     backSes: () => go(`#/c/${c.id}/sessions`),
+    backProf: () => go(`#/c/${c.id}/players`),
+    prof: () => { hideTip(); go(`#/c/${c.id}/p/${el.dataset.id}`); },
+    selP: () => { const sel = statSel[c.id] || [], id = el.dataset.id, i = sel.indexOf(id); if (i >= 0) sel.splice(i, 1); else if (sel.length >= 4) return toast('Tối đa 4 người để dễ nhìn. Bỏ chọn một người trước.'); else sel.push(id); statSel[c.id] = sel; render(); },
+    perSes: () => { perSes = el.dataset.v; render(); },
+    shareClubImg: () => shareCanvas(clubImage(c), `xep-hang-${fileSlug(c.name)}.png`),
+    shareImg: () => shareCanvas(sessionImage(c, S), `ket-qua-${fileSlug(c.name)}-${S.date}.png`),
     choose: () => doChoose(c, S),
     force: () => confirmSheet('Ép chọn trận?', `Chọn từ ít hơn ${S.chooseMin} người dễ ra trận kém chất lượng (lệch trình độ, lặp partner).`, 'Choose Now', () => doChoose(c, S, true)),
     manual: () => manualSheet(c, S),
@@ -995,7 +1320,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
 }
-window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun };
+window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, sessionImage, clubImage, honors, sesOrder };
 </script>
 </body>
 </html>
