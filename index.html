@@ -56,7 +56,7 @@
   .hr { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; cursor: pointer; } .hr .grow { min-width: 0; overflow-wrap: anywhere; }
   .m { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: #253049; flex: none; }
   .m.m0 { background: #b45309; color: #fff; }
-  .gl .mid.w { color: #86efac; } .gl .mid.l { color: #fca5a5; }
+  .gl .wb { font-weight: 800; } .gl .mid.w { color: #86efac; } .gl .mid.l { color: #fca5a5; }
   @media (max-width: 360px) { .honors { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
   .card h3 { margin: 0 0 10px; font-size: 15px; }
@@ -89,7 +89,7 @@
   .f > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .pill { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: var(--chip); color: #bfdbfe; vertical-align: middle; }
-  .pill.green { background: #14532d; color: #bbf7d0; } .pill.amber { background: #713f12; color: #fde68a; } .pill.gray { background: #1f2937; color: #cbd5e1; }
+  .pill.green { background: #14532d; color: #bbf7d0; } .pill.amber { background: #713f12; color: #fde68a; } .pill.gray { background: #1f2937; color: #cbd5e1; } .pill.red { background: #7f1d1d; color: #fecaca; }
   .list { display: grid; gap: 8px; }
   .item { display: flex; gap: 10px; align-items: center; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .item .t { font-weight: 700; overflow-wrap: anywhere; }
@@ -188,7 +188,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 
 // ================= HẰNG SỐ =================
 const W_DEF = [10, 10, 10, 10, 10, 5, 5, 5, 5];
@@ -301,8 +301,9 @@ function derived(s) {
     lminus: ld > 0 ? s.mL / ld : null,
   };
 }
-const lockedBy = (stats, p) => ((stats[p.id] && stats[p.id].sessions) || 0) >= LOCK_AFTER;
-const locked = (p) => { const c = D.clubs.find((x) => x.players.includes(p)); return c ? lockedBy(clubStats(c), p) : false; };
+/** Số buổi tính cho khóa sửa tay: chỉ đếm các buổi bắt đầu sau lần "Đặt lại Strength" gần nhất. */
+const lockCount = (c, p) => c.sessions.filter((s) => s.status !== 'upcoming' && s.run && s.run.ps[p.id] && (s.startedAt || 0) > (p.resetAt || 0)).length;
+const locked = (p) => { const c = D.clubs.find((x) => x.players.includes(p)); return c ? lockCount(c, p) >= LOCK_AFTER : false; };
 
 // ================= ĐIỀU HƯỚNG =================
 // #/                    danh sách CLB
@@ -323,8 +324,16 @@ let sesFilter = 'upcoming', sortBy = 'name';
 
 // ================= VẼ =================
 function render() {
-  const r = route();
   const app = $('app');
+  const lg = location.hash.match(/^#\/log\/([A-Za-z0-9_-]+)/);
+  if (lg) {
+    app.classList.remove('wide');
+    const v = viewLog(lg[1]);
+    $('crumb').innerHTML = D.clubs.length ? '<button data-a="home">‹ Mở app</button>' : '';
+    $('title').textContent = v.title; $('sub').textContent = v.sub; app.innerHTML = v.html;
+    return;
+  }
+  const r = route();
   app.classList.toggle('wide', !!(r.club && r.tab === 'players'));
   if (!r.club) {
     $('crumb').innerHTML = '';
@@ -455,6 +464,7 @@ $('sheet').addEventListener('click', (e) => {
   if (b) { const a = sheetActs[Number(b.dataset.s)]; if (a && a.fn && a.fn() === false) return; closeSheet(); return; }
   const w = e.target.closest('[data-a="wDef"]'); if (w) resetW(w.dataset.x);
   const lv = e.target.closest('[data-a="lvHelp"]'); if (lv) { const h = $('lvTable'); h.hidden = !h.hidden; }
+  if (e.target.closest('[data-a="resetStr"]')) { const { c, p } = playerForm.cur; setTimeout(() => resetStrSheet(c, p), 0); }
 });
 $('sheet').addEventListener('change', (e) => {
   if (e.target.id === 'pGen') refreshXp();
@@ -489,7 +499,7 @@ function playerForm(c, p) {
       <label class="f"><span>Male / Female</span><select id="pGen"><option value="M" ${p.gender === 'M' ? 'selected' : ''}>Male</option><option value="F" ${p.gender === 'F' ? 'selected' : ''}>Female</option></select></label>
       <label class="f"><span>Strength</span><input type="number" id="pStr" inputmode="decimal" min="1" max="100" step="0.01" value="${fix(p.strength, 2)}" ${lock ? 'disabled' : ''}></label>
     </div>
-    <div class="hint" style="margin:-6px 0 10px"><b id="pLvl">${esc(levelOf(p.strength))}</b> · <a href="#" data-a="lvHelp" onclick="return false">xem thang</a>${lock ? `<br>Đã chơi từ ${LOCK_AFTER + 1} buổi nên Strength chỉ tự điều chỉnh theo kết quả, không sửa tay.` : isNew ? '' : `<br>Còn sửa tay được ${Math.max(0, LOCK_AFTER - (((clubStats(c)[p.id] || {}).sessions) || 0))} buổi nữa.`}</div>
+    <div class="hint" style="margin:-6px 0 10px"><b id="pLvl">${esc(levelOf(p.strength))}</b> · <a href="#" data-a="lvHelp" onclick="return false">xem thang</a>${lock ? `<br>Đã chơi ${LOCK_AFTER} buổi${p.resetAt ? ' kể từ lần đặt lại' : ''} nên Strength chỉ tự điều chỉnh theo kết quả. <a href="#" data-a="resetStr" onclick="return false">Đặt lại Strength…</a>` : isNew ? '' : `<br>Còn sửa tay được ${Math.max(0, LOCK_AFTER - lockCount(c, p))} buổi nữa${p.resetAt ? ' (tính từ lần đặt lại)' : ''}.`}</div>
     <div id="lvTable" class="hint" hidden style="margin:-4px 0 12px">${LEVEL_TABLE}</div>
     <label class="f"><span>Singles</span>${prefSel('pS', p.ps)}</label>
     <label class="f"><span>Doubles</span>${prefSel('pD', p.pd)}</label>
@@ -503,6 +513,22 @@ function playerForm(c, p) {
   ]);
   playerForm.cur = { c, p };
   refreshXp(p.xp);
+}
+/** Đặt lại Strength cho người đã bị khóa (chấn thương, nghỉ lâu, tiến bộ vượt bậc). Giữ nguyên mọi thống kê; mở lại 9 buổi sửa tay. */
+function resetStrSheet(c, p) {
+  openSheet(`Đặt lại Strength · ${esc(p.name)}`, `<div class="small muted" style="margin-bottom:10px">Chỉ dùng khi Strength hiện tại không còn đúng nữa: quay lại sau chấn thương, nghỉ lâu, hoặc tiến bộ quá nhanh. Số buổi, số trận, Win% và lịch sử vẫn giữ nguyên. Sau khi đặt lại, bạn được sửa tay thêm ${LOCK_AFTER} buổi nữa.</div>
+    <div class="g2"><label class="f"><span>Hiện tại</span><input type="text" value="${fix(p.strength, 2)}" disabled></label>
+    <label class="f"><span>Strength mới</span><input type="number" id="rsV" inputmode="decimal" min="1" max="100" step="0.01" value="${fix(p.strength, 2)}"></label></div>
+    <div class="hint" id="rsL" style="margin:-6px 0 10px">${esc(levelOf(p.strength))}</div>
+    <label class="f"><span>Lý do</span><select id="rsW"><option>Quay lại sau chấn thương</option><option>Nghỉ lâu mới chơi lại</option><option>Tiến bộ vượt bậc</option><option>Đánh giá ban đầu sai nhiều</option><option>Khác</option></select></label>`,
+  [{ label: 'Thôi', cls: 'ghost' }, { label: 'Đặt lại', cls: 'pri', fn: () => {
+    const v = Math.round(Number($('rsV').value) * 100) / 100;
+    if (!(v >= 1 && v <= 100)) { toast('Strength từ 1 đến 100.'); return false; }
+    const why = $('rsW').value, old = p.strength;
+    p.strength = v; p.resetAt = Date.now(); p.history.push({ t: Date.now(), s: v, why: 'Đặt lại: ' + why });
+    save(); render(); toast(`${p.name}: Strength ${fix(old, 2)} → ${fix(v, 2)}.`);
+  } }]);
+  $('rsV').addEventListener('input', (e) => { $('rsL').textContent = levelOf(e.target.value); });
 }
 /** Danh sách "Mixed with": chỉ người khác giới với giới tính đang chọn. */
 function refreshXp(keep) {
@@ -608,7 +634,13 @@ function strengthDelta(avgA, avgB, ptsA, ptsB) {
   if (ptsA < ptsB && x > 0) x = 0;
   return Math.round(x * 100) / 100;
 }
-const K = { pp: 3, fd: 5 }; // pp: thưởng khi được ghép partner ưa thích; fd: độ mạnh của Relaxed/Competitive (càng nhỏ càng mạnh)
+const K = { pp: 2, fd: 5, mp: 20 }; // pp: thưởng khi được ghép partner ưa thích; fd: độ mạnh của Relaxed/Competitive (càng nhỏ càng mạnh)
+/** Nhãn độ cân bằng theo chênh Strength trung bình 2 đội (10 điểm ≈ 1 cấp). */
+function balTag(c, A, B) {
+  const d = Math.abs(avgS(c, A) - avgS(c, B));
+  const [cls, t] = d < 5 ? ['green', 'Cân'] : d < 10 ? ['amber', 'Hơi lệch'] : ['red', 'Lệch rõ'];
+  return `<span class="pill ${cls}" title="Chênh Strength trung bình 2 đội">${t} · ${d.toFixed(1)}</span>`;
+}
 const splits = (q) => [[[q[0], q[1]], [q[2], q[3]]], [[q[0], q[2]], [q[1], q[3]]], [[q[0], q[3]], [q[1], q[2]]]];
 
 /** Chấm điểm phạt một đội hình theo 9 trọng số của buổi (càng thấp càng tốt). */
@@ -631,7 +663,7 @@ function costOf(c, s, A, B, ctx) {
   if (type === 'XD') {
     const man = (t) => (P(t[0]).gender === 'M' ? t[0] : t[1]), wom = (t) => (P(t[0]).gender === 'F' ? t[0] : t[1]);
     const x = (sv(man(A)) - sv(man(B))) * (sv(wom(A)) - sv(wom(B)));
-    MP = x < 0 ? Math.sqrt(-x) / 20 : 0;
+    MP = x < 0 ? Math.sqrt(-x) / K.mp : 0;
   }
   const G = type === 'UD' ? 1 : 0;                                                                      // 6. Balance Genders
   const cap = (n) => Math.min(n || 0, 3);
@@ -782,14 +814,14 @@ function viewSession(c, s) {
     }
     const d = s.run.draft[ct.n] || [String(s.run.playTo), String(s.run.playTo)];
     const side = (ids, r) => `<div class="side ${r ? 'r' : ''}">${ids.map((id) => `<div class="nm">${pl(id)}</div>`).join('')}<div class="tot">TB ${fix(avgS(c, ids), 1)}</div></div>`;
-    return `<div class="crt"><div class="hd">Sân ${ct.n} · #${g.id} ${g.manual ? '<span class="pill amber">tự chọn</span>' : ''} <small><span class="tm" data-s="${g.startAt}" data-l="${s.run.timeLimit}">0:00</span>${s.run.timeLimit ? ' / ' + s.run.timeLimit + 'p' : ''}</small></div>
+    return `<div class="crt"><div class="hd">Sân ${ct.n} · #${g.id} ${balTag(c, g.a, g.b)} ${g.manual ? '<span class="pill gray">tự chọn</span>' : ''} <small><span class="tm" data-s="${g.startAt}" data-l="${s.run.timeLimit}">0:00</span>${s.run.timeLimit ? ' / ' + s.run.timeLimit + 'p' : ''}</small></div>
       <div class="pitch">${side(g.a)}${side(g.b, 1)}</div>
       <div class="score"><input type="number" inputmode="numeric" min="0" max="99" data-sc="${ct.n}:0" value="${esc(d[0])}" aria-label="Điểm đội trái sân ${ct.n}"><span>–</span><input type="number" inputmode="numeric" min="0" max="99" data-sc="${ct.n}:1" value="${esc(d[1])}" aria-label="Điểm đội phải sân ${ct.n}">
       <button class="btn sm" data-a="finG" data-g="${g.id}">Finish</button><button class="btn ghost sm" data-a="swapG" data-g="${g.id}">Đổi đội hình</button><button class="btn ghost sm" data-a="abdG" data-g="${g.id}">Abandon</button></div></div>`;
   };
   // Up Next
   const wl = waitingOf(s), free = freeCourts(s).map((x) => x.n);
-  const upCards = wl.map((g, i) => `<div class="up"><div class="row" style="justify-content:space-between"><b>Up Next #${g.id}</b><span class="tiny muted">${g.type}${g.manual ? ' · tự chọn' : ` · chọn từ ${g.pool} người`}${g.swapped ? ' · đã đổi đội hình' : ''}${g.forced ? ' · ép chọn' : ''}</span></div>
+  const upCards = wl.map((g, i) => `<div class="up"><div class="row" style="justify-content:space-between"><b>Up Next #${g.id}</b> ${balTag(c, g.a, g.b)}<span class="tiny muted">${g.type}${g.manual ? ' · tự chọn' : ` · chọn từ ${g.pool} người`}${g.swapped ? ' · đã đổi đội hình' : ''}${g.forced ? ' · ép chọn' : ''}</span></div>
       <div class="teams"><div>${g.a.map((id) => `<div class="nm">${pl(id)}</div>`).join('')}</div><div class="vs">VS</div><div class="r">${g.b.map((id) => `<div class="nm">${pl(id)}</div>`).join('')}</div></div>
       <div class="row">${free[i] !== undefined ? `<button class="btn pri sm" data-a="startG" data-g="${g.id}" data-n="${free[i]}">Start on Court ${free[i]}</button>` : '<button class="btn sm" disabled>Wait for Court</button>'}<button class="btn sm" data-a="swapG" data-g="${g.id}">Đổi đội hình</button><button class="btn ghost sm" data-a="cancelG" data-g="${g.id}">Cancel Game</button></div></div>`).join('');
   const cs = ro ? null : chooseState(c, s);
@@ -827,7 +859,7 @@ function viewSession(c, s) {
       <label class="f"><span>Time Limit</span><select id="rLim"><option value="0">Không</option>${Array.from({ length: 16 }, (_, i) => i + 5).map((v) => `<option value="${v}" ${v === s.run.timeLimit ? 'selected' : ''}>${v} phút</option>`).join('')}</select></label>
       <label class="f"><span>Sân</span><button class="btn block" data-a="addCt">＋ Add Extra Court</button></label></div></div>`;
   return `${top}
-  ${ro ? `<div class="card"><div class="bar"><span>${ST_LABEL[s.status]}</span><span><b>${Object.keys(s.run.ps).length}</b> người</span><span><b>${done.length}</b> trận</span>${s.startedAt && s.finishedAt ? `<span><b>${Math.round((s.finishedAt - s.startedAt) / 60000)}</b> phút</span>` : ''}</div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="shareImg">Chia sẻ ảnh</button><button class="btn" data-a="share">Chia sẻ chữ</button></div></div>` : `
+  ${ro ? `<div class="card"><div class="bar"><span>${ST_LABEL[s.status]}</span><span><b>${Object.keys(s.run.ps).length}</b> người</span><span><b>${done.length}</b> trận</span>${s.startedAt && s.finishedAt ? `<span><b>${Math.round((s.finishedAt - s.startedAt) / 60000)}</b> phút</span>` : ''}</div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="shareImg">Chia sẻ ảnh</button><button class="btn" data-a="shareLink">Gửi link</button><button class="btn" data-a="share">Chia sẻ chữ</button></div></div>` : `
   <div class="card"><h3>Sân</h3><div class="courts">${s.run.courts.map(courtCard).join('')}</div></div>
   <div class="card"><h3>Up Next</h3>${upCards || '<div class="muted small">Chưa có trận nào được chọn.</div>'}${chooseBox}</div>
   <div class="card"><h3>Queue (${Q.length})</h3>${Q.length ? `<div class="qlist">${Q.map((id, i) => qItem(id, i, 'pause')).join('')}</div><div class="hint" style="margin-top:6px">Viền vàng: ${N} người đầu hàng đang được xét khi chọn trận.</div>` : '<div class="muted small">Hàng chờ trống.</div>'}
@@ -841,14 +873,14 @@ function viewSession(c, s) {
   ${ro ? '' : `<div class="card"><details><summary>Session Weightings</summary><div style="margin-top:10px">${W_INFO.map(([n, d], i) => `<div class="wt"><div><b>${i + 1}. ${n}</b><small>${d}</small></div><input type="number" inputmode="numeric" min="0" max="10" id="rW${i}" value="${s.w[i]}" aria-label="${n}"></div>`).join('')}
     <div class="row end" style="margin-top:8px"><button class="btn sm" data-a="saveW">Lưu trọng số</button></div><div class="hint">Áp dụng từ lần chọn trận kế tiếp.</div></div></details></div>`}
   <div class="card"><details><summary>Audit Trail (${s.log.length})</summary><div class="logl">${s.log.slice().reverse().map((e) => `<div><span class="tiny muted">${new Date(e.t).toLocaleTimeString('vi-VN')}</span> <b>${esc(e.ev)}</b>${e.d ? ` <span class="small muted">${esc(e.d)}</span>` : ''}</div>`).join('') || '<div class="muted">Chưa có sự kiện.</div>'}</div></details></div>
-  ${ro ? '' : '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="row"><button class="btn" data-a="shareImg">Chia sẻ ảnh</button><button class="btn" data-a="share">Chia sẻ chữ</button></div><button class="btn bad" data-a="finSes">Kết thúc buổi</button></div>'}`;
+  ${ro ? '' : '<div class="row" style="justify-content:space-between;margin-top:6px"><div class="row"><button class="btn" data-a="shareImg">Ảnh</button><button class="btn" data-a="shareLink">Link</button><button class="btn" data-a="share">Chữ</button></div><button class="btn bad" data-a="finSes">Kết thúc buổi</button></div>'}`;
 }
 /** Hộp chọn 1 trong 3 cách chia đội cho 4 người. */
 function splitSheet(c, s, four, cur, title, onPick, extra) {
   const opts = splits(four).map(([A, B]) => {
     const aA = avgS(c, A), aB = avgS(c, B), gA = strengthDelta(aA, aB, 21, 15), gB = -strengthDelta(aA, aB, 15, 21);
     const isCur = cur && ((cur.a.includes(A[0]) && cur.a.includes(A[1])) || (cur.b.includes(A[0]) && cur.b.includes(A[1])));
-    return { A, B, html: `<b>${esc(team(c, A))}</b> <span class="muted">(${fix(aA, 1)})</span> vs <b>${esc(team(c, B))}</b> <span class="muted">(${fix(aB, 1)})</span><div class="tiny muted">${typeOf(c, A, B)} · trái thắng cách 6: ${gA > 0 ? '+' : ''}${gA.toFixed(2)} · phải thắng cách 6: ${gB > 0 ? '+' : ''}${gB.toFixed(2)}${isCur ? ' · <b>đang chọn</b>' : ''}</div>`, isCur };
+    return { A, B, html: `<b>${esc(team(c, A))}</b> <span class="muted">(${fix(aA, 1)})</span> vs <b>${esc(team(c, B))}</b> <span class="muted">(${fix(aB, 1)})</span><div class="tiny muted">${balTag(c, A, B)} ${typeOf(c, A, B)} · trái thắng cách 6: ${gA > 0 ? '+' : ''}${gA.toFixed(2)} · phải thắng cách 6: ${gB > 0 ? '+' : ''}${gB.toFixed(2)}${isCur ? ' · <b>đang chọn</b>' : ''}</div>`, isCur };
   });
   splitSheet.opts = opts; splitSheet.pick = null;
   openSheet(title, `${extra || ''}${opts.map((o, i) => `<button class="opt ${o.isCur ? 'on' : ''}" data-op="${i}">${o.html}</button>`).join('')}`, [{ label: 'Thôi', cls: 'ghost' }, { label: 'Xác nhận', cls: 'pri', fn: () => {
@@ -1180,15 +1212,70 @@ async function shareCanvas(cv, fname) {
       ? { label: 'Chia sẻ', cls: 'pri', fn: () => { navigator.share({ files: [file] }).catch(() => {}); } }
       : { label: 'Tải ảnh', cls: 'pri', fn: () => { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); } }]);
 }
+// ================= LINK KẾT QUẢ BUỔI (dữ liệu nằm ngay trong link, ai mở cũng xem được) =================
+const b64u = (bytes) => { let s = ''; bytes.forEach((b) => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = (t) => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)); return Uint8Array.from(s, (ch) => ch.charCodeAt(0)); };
+async function pipeBytes(bytes, stream) { const r = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await r.arrayBuffer()); }
+function logData(c, s) {
+  const st = sesStats(c, s), ids = Object.keys(s.run.ps).filter((id) => player(c, id)).sort((a, b) => pname(c, a).localeCompare(pname(c, b), 'vi'));
+  const ix = {}; ids.forEach((id, i) => { ix[id] = i; });
+  const end = s.finishedAt || Date.now();
+  const games = s.games.filter((g) => g.status === 'done' && [...g.a, ...g.b].every((id) => id in ix));
+  const mn = s.startedAt ? Math.round((end - s.startedAt) / 60000) : 0;
+  return { v: 1, c: c.name, s: sesName(s), m: mn, t: Date.now(), live: s.status === 'active' ? 1 : 0,
+    p: ids.map((id) => { const p = player(c, id); return [p.name, p.gender === 'F' ? 1 : 0, Math.round(strengthAt(p, end) * 100) / 100, Math.round(st[id].sd * 100) / 100]; }),
+    g: games.map((g) => [ix[g.a[0]], ix[g.a[1]], ix[g.b[0]], ix[g.b[1]], g.sa, g.sb, (g.manual ? 1 : 0) | (g.rated ? 0 : 2)]) };
+}
+async function encodeLog(o) {
+  const raw = new TextEncoder().encode(JSON.stringify(o));
+  if (typeof CompressionStream === 'function') { try { return 'z' + b64u(await pipeBytes(raw, new CompressionStream('deflate-raw'))); } catch (e) { /* dùng bản không nén */ } }
+  return 'j' + b64u(raw);
+}
+async function decodeLog(code) {
+  const kind = code[0], bytes = unb64u(code.slice(1));
+  const raw = kind === 'z' ? await pipeBytes(bytes, new DecompressionStream('deflate-raw')) : bytes;
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+async function shareLink(c, s) {
+  const url = location.origin + location.pathname + '#/log/' + await encodeLog(logData(c, s));
+  const title = `${c.name} — ${sesName(s)}`;
+  openSheet('Link kết quả buổi', `<div class="small muted">Ai bấm vào link cũng xem được kết quả, biểu đồ và Strength của buổi này, không cần cài app. Link là bản chụp ${s.status === 'active' ? '<b>tới thời điểm này</b> (buổi chưa kết thúc)' : 'lúc gửi'}.</div>
+    <textarea readonly style="margin-top:10px;min-height:84px;font-size:12px">${esc(url)}</textarea><div class="hint">${url.length.toLocaleString('vi-VN')} ký tự</div>`,
+  [{ label: 'Đóng', cls: 'ghost' },
+    { label: 'Copy', fn: () => { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Đã copy link.'), () => { const t = document.querySelector('#sheet textarea'); t.select(); toast('Chọn hết rồi copy.'); }); return false; } },
+    ...(navigator.share ? [{ label: 'Chia sẻ', cls: 'pri', fn: () => { navigator.share({ title, text: title, url }).catch(() => {}); } }] : [])]);
+}
+let logCache = { code: null, o: null, err: null };
+function viewLog(code) {
+  if (logCache.code !== code) {
+    logCache = { code, o: null, err: null };
+    decodeLog(code).then((o) => { if (logCache.code === code) { logCache.o = o; render(); } }, () => { if (logCache.code === code) { logCache.err = 1; render(); } });
+  }
+  if (logCache.err) return { title: 'Không mở được link', sub: '', html: '<div class="card"><div class="small">Link bị thiếu hoặc hỏng (thường do bị cắt bớt khi dán). Hãy nhờ người gửi copy lại toàn bộ link.</div></div>' };
+  const o = logCache.o; if (!o) return { title: 'Đang mở…', sub: '', html: '' };
+  const P = o.p, st = P.map(() => ({ played: 0, w: 0, l: 0, d: 0, pf: 0, pa: 0 }));
+  o.g.forEach((g) => { [[[g[0], g[1]], g[4], g[5]], [[g[2], g[3]], g[5], g[4]]].forEach(([t, f, a]) => t.forEach((i) => { const x = st[i]; x.played++; x.pf += f; x.pa += a; if (f > a) x.w++; else if (f < a) x.l++; else x.d++; })); });
+  const nm = (i) => (P[i] ? P[i][0] : '?'), tm = (a, b) => `${nm(a)} + ${nm(b)}`;
+  const ord = P.map((_, i) => i);
+  const games = o.g.map((g, k) => `<div class="g"><div class="${g[4] > g[5] ? 'wb' : ''}">${esc(tm(g[0], g[1]))}</div><div class="mid">${g[4]} - ${g[5]}</div><div class="r ${g[5] > g[4] ? 'wb' : ''}">${esc(tm(g[2], g[3]))}</div><div class="tagline">#${k + 1}${g[6] & 1 ? ' · tự chọn' : ''}${g[6] & 2 ? ' · không tính Strength' : ''}</div></div>`).join('');
+  const rows = ord.slice().sort((a, b) => P[b][2] - P[a][2]).map((i) => `<tr><td class="l">${esc(P[i][0])}</td><td>${st[i].played}</td><td>${st[i].w}-${st[i].l}-${st[i].d}</td><td>${fix(P[i][2], 2)}</td><td>${P[i][3] ? sgn(P[i][3], 2) : '0'}</td></tr>`).join('');
+  const html = `<div class="tiles">${[[P.length, 'người'], [o.g.length, 'trận'], [o.m > 0 ? o.m : '—', 'phút'], [new Date(o.t).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }), o.live ? 'gửi lúc đang đánh' : 'ngày gửi']].map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+  ${o.g.length ? `<div class="card"><h3>Kết quả</h3><div class="gl">${games}</div></div>
+  <div class="card"><h3>Số trận mỗi người</h3>${hbar(ord.slice().sort((a, b) => st[b].played - st[a].played || nm(a).localeCompare(nm(b), 'vi')).map((i) => ({ label: nm(i), v: st[i].played, tip: `${nm(i)}: ${st[i].played} trận · ${st[i].w}T ${st[i].l}B ${st[i].d}H` })), { min: 4, label: 'Số trận mỗi người' })}</div>
+  <div class="card"><h3>Strength ± trong buổi</h3>${divbar(ord.filter((i) => st[i].played).sort((a, b) => P[b][3] - P[a][3]).map((i) => ({ label: nm(i), v: P[i][3], tip: `${nm(i)}: ${sgn(P[i][3], 2) || '0'} · sau buổi ${fix(P[i][2], 2)}` })), { label: 'Strength thay đổi trong buổi' })}</div>` : '<div class="card"><div class="muted small">Buổi chưa có trận nào xong.</div></div>'}
+  <div class="card"><h3>Bảng người chơi</h3><div class="tblwrap"><table class="st"><thead><tr><th>Tên</th><th>Trận</th><th>T-B-H</th><th>Strength</th><th>±</th></tr></thead><tbody>${rows}</tbody></table></div><div class="hint">Strength sau buổi, xếp từ cao xuống thấp. T-B-H: thắng-bại-hòa.</div></div>
+  <div class="foot">Gửi từ app Xếp trận CLB · ${new Date(o.t).toLocaleString('vi-VN')}</div>`;
+  return { title: o.c, sub: o.s, html };
+}
 const fileSlug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'xeptran';
 
 // ================= SAO LƯU =================
 async function backup() {
-  await saveNow();
+  const saving = saveNow();
   const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
   const D2 = Object.assign({}, D, { lastBackup: Date.now() });
   const file = new File([JSON.stringify(D2)], `xeptran-${stamp}.json`, { type: 'application/json' });
-  const done = () => { D.lastBackup = Date.now(); save(); render(); toast('Đã tạo file sao lưu.'); };
+  const done = () => { D.lastBackup = Date.now(); saving.then(() => { save(); }); render(); toast('Đã tạo file sao lưu.'); };
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: 'Sao lưu Xếp trận' }); done(); return; }
     catch (e) { if (e && e.name === 'AbortError') return; }
@@ -1276,6 +1363,7 @@ document.addEventListener('click', (e) => {
     sv: () => { statView = el.dataset.v; render(); },
     saveW: () => { const w = W_INFO.map((_, i) => Math.min(10, Math.max(0, Math.round(Number($('rW' + i).value)) || 0))); S.w = w; logEv(S, 'Đổi trọng số', w.join(' ')); save(); render(); toast('Đã lưu trọng số cho buổi này.'); },
     share: () => shareSession(c, S),
+    shareLink: () => shareLink(c, S),
     finSes: () => endSessionAsk(c, S),
     delClub: () => confirmSheet('Xóa CLB?', `Xóa <b>${esc(c.name)}</b> cùng <b>${c.players.length}</b> thành viên và <b>${c.sessions.length}</b> buổi đánh. Không hoàn tác được.`, 'Xóa CLB', () => { D.clubs = D.clubs.filter((x) => x !== c); save(); go('#/'); toast('Đã xóa CLB.'); }),
   };
@@ -1289,7 +1377,9 @@ function endSessionAsk(c, s) {
   confirmSheet('Kết thúc buổi?', `Chuyển <b>${esc(sesName(s))}</b> sang Đã xong.${w ? ` ${w} trận đang chờ sân sẽ bị hủy.` : ''}`, 'Kết thúc buổi', () => {
     waitingOf(s).forEach((g) => { g.status = 'cancelled'; g.endAt = Date.now(); });
     s.status = 'complete'; s.finishedAt = Date.now(); logEv(s, 'Kết thúc buổi', `${s.games.filter((g) => g.status === 'done').length} trận`);
-    sesFilter = 'complete'; save(); go(`#/c/${c.id}/s/${s.id}`); toast('Đã kết thúc buổi.');
+    sesFilter = 'complete'; save(); go(`#/c/${c.id}/s/${s.id}`);
+    setTimeout(() => openSheet('Đã kết thúc buổi', `<div class="small">Dữ liệu chỉ nằm trên máy này. Nên sao lưu ngay sau mỗi buổi để không mất kết quả và Strength nếu máy hỏng hoặc bị xóa dữ liệu Safari.${D.lastBackup ? `<br><span class="muted">Lần sao lưu gần nhất: ${new Date(D.lastBackup).toLocaleString('vi-VN')}.</span>` : ''}</div>`,
+      [{ label: 'Để sau', cls: 'ghost' }, { label: 'Sao lưu ngay', cls: 'pri', fn: () => { backup(); } }]), 0);
   });
 }
 document.addEventListener('change', (e) => {
@@ -1321,7 +1411,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
 }
-window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, sessionImage, clubImage, honors, sesOrder };
+window.__app = { get D() { return D; }, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, logData, encodeLog, decodeLog, lockCount, balTag, sessionImage, clubImage, honors, sesOrder };
 </script>
 </body>
 </html>
