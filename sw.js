@@ -1,6 +1,6 @@
 // Service worker: lưu sẵn app để mở được khi không có mạng.
 // Mỗi lần sửa app, tăng VERSION để máy tải bản mới.
-const VERSION = 'xeptran-1.5.0';
+const VERSION = 'xeptran-1.6.0';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {

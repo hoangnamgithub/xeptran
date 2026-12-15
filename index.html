@@ -50,6 +50,8 @@
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
   .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; text-align: center; min-width: 0; }
   .tile b { display: block; font-size: 19px; } .tile span { display: block; font-size: 11px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
+  .srch { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-size: 16px; }
+  .subh { margin-top: 10px; font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; color: var(--muted); }
   .chip.on { color: var(--text); border-color: #3b82f6; } .chip.ro { cursor: default; border-style: dashed; } .chip.ro.on { border-color: #f5a524; color: #fde68a; } .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
@@ -192,7 +194,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 
 // ================= HẰNG SỐ =================
 const W_DEF = [10, 10, 10, 10, 10, 5, 5, 5, 5];
@@ -365,10 +367,33 @@ function route() {
 }
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 window.addEventListener('hashchange', () => { closeSheet(); render(); window.scrollTo(0, 0); });
-let sesFilter = 'upcoming', sortBy = 'name';
+let sesFilter = 'upcoming', sortBy = 'name', plFilter = 'm';
+// ----- tìm kiếm không dấu: <input class="srch" data-for="ID"> lọc các phần tử [data-k] trong #ID mà không vẽ lại trang -----
+const srchQ = {};
+const srchBox = (id, ph) => `<input type="search" class="srch" data-for="${id}" placeholder="${ph || 'Tìm tên (không cần dấu)…'}" value="${esc(srchQ[id] || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">`;
+function applySearch(id) {
+  const box = $(id); if (!box) return;
+  const q = norm(srchQ[id] || ''); let n = 0;
+  box.querySelectorAll('[data-k]').forEach((el) => { const ok = !q || el.dataset.k.includes(q); el.style.display = ok ? '' : 'none'; if (ok) n++; });
+  const em = document.querySelector(`[data-empty-for="${id}"]`); if (em) em.hidden = n > 0 || !q;
+}
+function applyAllSearches() { document.querySelectorAll('.srch').forEach((i) => applySearch(i.dataset.for)); }
+document.addEventListener('input', (e) => { const t = e.target; if (t.classList && t.classList.contains('srch')) { srchQ[t.dataset.for] = t.value; applySearch(t.dataset.for); } });
+// ----- khách giao lưu: người chơi có p.guest = true; không tính là thành viên CLB -----
+const members = (c) => c.players.filter((p) => !p.guest);
+const guests = (c) => c.players.filter((p) => p.guest);
+const clubCount = (c) => { const g = guests(c).length; return `${members(c).length} thành viên${g ? ` · ${g} khách` : ''}`; };
+/** Mức độ hay đi: số buổi có mặt trong 6 buổi gần nhất (để xếp người hay đi lên đầu). */
+function recentAttend(c) {
+  const m = {}; c.sessions.filter((s) => s.status !== 'upcoming' && s.run).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || ''))).slice(0, 6)
+    .forEach((s) => Object.keys(s.run.ps).forEach((id) => { m[id] = (m[id] || 0) + 1; }));
+  return m;
+}
+const byRecent = (c) => { const ra = recentAttend(c); return (a, b) => (ra[b.id] || 0) - (ra[a.id] || 0) || (a.guest ? 1 : 0) - (b.guest ? 1 : 0) || a.name.localeCompare(b.name, 'vi'); };
+const gTag = (p) => (p && p.guest ? ' <span class="pill gray">khách</span>' : '');
 
 // ================= VẼ =================
-function render() { renderView(); syRefresh(); }
+function render() { renderView(); syRefresh(); applyAllSearches(); }
 function renderView() {
   const app = $('app');
   const lg = location.hash.match(/^#\/log\/([A-Za-z0-9_-]+)/);
@@ -400,13 +425,13 @@ function renderView() {
   if (r.prof) {
     $('crumb').innerHTML = `<button data-a="backProf">‹ ${esc(c.name)}</button>`;
     $('title').textContent = r.prof.name;
-    $('sub').textContent = `${r.prof.gender === 'F' ? 'Nữ' : 'Nam'} · Strength ${fix(r.prof.strength, 2)} · ${levelOf(r.prof.strength)}`;
+    $('sub').textContent = `${r.prof.guest ? 'Khách · ' : ''}${r.prof.gender === 'F' ? 'Nữ' : 'Nam'} · Strength ${fix(r.prof.strength, 2)} · ${levelOf(r.prof.strength)}`;
     app.innerHTML = viewProfile(c, r.prof);
     return;
   }
   $('crumb').innerHTML = '<button data-a="home">‹ Tất cả CLB</button>';
   $('title').textContent = c.name;
-  $('sub').textContent = `${c.players.length} thành viên · ${playedSessions(c)} buổi đã chơi`;
+  $('sub').textContent = `${clubCount(c)} · ${playedSessions(c)} buổi đã chơi`;
   const tabs = `<div class="tabs">${[['players', 'Thành viên'], ['sessions', 'Buổi'], ['stats', 'Thống kê'], ['settings', 'Cài đặt']].map(([k, l]) => `<button data-a="tab" data-t="${k}" class="${r.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   app.innerHTML = tabs + (r.tab === 'players' ? viewPlayers(c) : r.tab === 'sessions' ? viewSessions(c) : r.tab === 'stats' ? viewStats(c) : viewSettings(c));
   markAllPresets();
@@ -423,7 +448,7 @@ function viewHome() {
     ${D.clubs.length ? `<div class="list">${D.clubs.map((c) => {
       const act = c.sessions.filter((s) => s.status === 'active').length, up = c.sessions.filter((s) => s.status === 'upcoming').length;
       return `<div class="item tap" data-a="open" data-id="${c.id}"><div class="grow"><div class="t">${esc(c.name)}</div>
-        <div class="small muted">${c.players.length} thành viên · ${playedSessions(c)} buổi đã chơi${up ? ` · ${up} sắp tới` : ''}</div>
+        <div class="small muted">${clubCount(c)} · ${playedSessions(c)} buổi đã chơi${up ? ` · ${up} sắp tới` : ''}</div>
         ${c.note ? `<div class="tiny muted">${esc(c.note)}</div>` : ''}</div>${act ? '<span class="pill green">Đang đánh</span>' : ''}<span class="muted">›</span></div>`;
     }).join('')}</div>` : '<div class="empty">Chưa có CLB nào. Bấm “Tạo CLB” để bắt đầu.</div>'}
   </div>
@@ -442,19 +467,23 @@ function viewHome() {
 }
 
 function viewPlayers(c) {
-  const list = c.players.slice().sort(sortBy === 'strength' ? (a, b) => b.strength - a.strength || a.name.localeCompare(b.name, 'vi') : (a, b) => a.name.localeCompare(b.name, 'vi'));
+  const gs = guests(c).length; if (!gs) plFilter = 'm';
+  const list = (plFilter === 'g' ? guests(c) : members(c)).sort(sortBy === 'strength' ? (a, b) => b.strength - a.strength || a.name.localeCompare(b.name, 'vi') : (a, b) => a.name.localeCompare(b.name, 'vi'));
   const nm = (id) => { const p = id && player(c, id); return p ? esc(p.name) : ''; };
   const cs = clubStats(c);
   const rows = list.map((p) => {
     const d = derived(cs[p.id]);
-    return `<tr><td class="nm" data-a="prof" data-id="${p.id}">${esc(p.name)}</td><td class="l">${p.gender}</td><td>${d.sessions}</td><td>${d.games}</td><td>${fix(d.gs, 1)}</td><td>${fix(d.win, 1)}</td><td>${fix(d.wplus, 1)}</td><td>${fix(d.lminus, 1)}</td><td><b>${fix(p.strength, 2)}</b></td><td>${p.ps}</td><td>${p.pd}</td><td>${p.px}</td><td class="l">${nm(p.dp)}</td><td class="l">${nm(p.xp)}</td></tr>`;
+    return `<tr data-k="${esc(norm(p.name))}"><td class="nm" data-a="prof" data-id="${p.id}">${esc(p.name)}</td><td class="l">${p.gender}</td><td>${d.sessions}</td><td>${d.games}</td><td>${fix(d.gs, 1)}</td><td>${fix(d.win, 1)}</td><td>${fix(d.wplus, 1)}</td><td>${fix(d.lminus, 1)}</td><td><b>${fix(p.strength, 2)}</b></td><td>${p.ps}</td><td>${p.pd}</td><td>${p.px}</td><td class="l">${nm(p.dp)}</td><td class="l">${nm(p.xp)}</td></tr>`;
   }).join('');
   return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px">
-      <button class="btn pri" data-a="newP">＋ Thêm thành viên</button>
+      <button class="btn pri" data-a="newP">＋ ${plFilter === 'g' ? 'Thêm khách' : 'Thêm thành viên'}</button>
       <div class="row small"><span class="muted">Sắp xếp</span><div class="seg" style="margin:0"><button data-a="sort" data-s="name" class="${sortBy === 'name' ? 'on' : ''}">Tên</button><button data-a="sort" data-s="strength" class="${sortBy === 'strength' ? 'on' : ''}">Strength</button></div></div></div>
-    ${list.length ? `<div class="tblwrap"><table class="st"><thead><tr><th>Name</th><th>M/F</th><th>Sessions</th><th>Games</th><th>G/S</th><th>Win%</th><th>W+</th><th>L-</th><th>Strength</th><th>S</th><th>D</th><th>X</th><th style="text-align:left">DP</th><th style="text-align:left">XP</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${gs ? `<div class="seg"><button data-a="plf" data-v="m" class="${plFilter === 'm' ? 'on' : ''}">Thành viên (${members(c).length})</button><button data-a="plf" data-v="g" class="${plFilter === 'g' ? 'on' : ''}">Khách (${gs})</button></div>` : ''}
+    ${c.players.length > 8 ? `<div style="margin-bottom:8px">${srchBox('plT')}</div>` : ''}
+    ${list.length ? `<div class="tblwrap"><table class="st"><thead><tr><th>Name</th><th>M/F</th><th>Sessions</th><th>Games</th><th>G/S</th><th>Win%</th><th>W+</th><th>L-</th><th>Strength</th><th>S</th><th>D</th><th>X</th><th style="text-align:left">DP</th><th style="text-align:left">XP</th></tr></thead><tbody id="plT">${rows}</tbody></table></div><div class="empty" data-empty-for="plT" hidden>Không tìm thấy ai.</div>
     <div class="hint" style="margin-top:8px">Chạm vào tên để xem hồ sơ và sửa. Vuốt ngang để xem hết cột. S/D/X: 0 = No, 1 = Relaxed/Social, 2 = Balanced, 3 = Challenging/Competitive. DP/XP: partner ưa thích đánh đôi / đôi nam nữ. Win% tính hòa là ½ trận thắng; W+ / L- là cách biệt điểm trung bình khi thắng / thua.</div>`
-    : '<div class="empty">Chưa có thành viên.</div>'}</div>`;
+    : `<div class="empty">${plFilter === 'g' ? 'Chưa có khách.' : 'Chưa có thành viên.'}</div>`}
+    ${plFilter === 'g' ? '<div class="hint" style="margin-top:8px">Khách giao lưu: được xếp trận và tính kết quả bình thường, nhưng không hiện ở bảng xếp hạng / vinh danh CLB. Mở hồ sơ để chuyển thành thành viên.</div>' : ''}</div>`;
 }
 
 function viewSessions(c) {
@@ -464,14 +493,14 @@ function viewSessions(c) {
     return sesFilter === 'upcoming' ? k(a).localeCompare(k(b)) : k(b).localeCompare(k(a));
   });
   const acts = (s) => s.status === 'upcoming'
-    ? `<button class="btn pri sm" data-a="startS" data-id="${s.id}">Start</button><button class="btn sm" data-a="editS" data-id="${s.id}">Edit</button><button class="btn sm" data-a="copyS" data-id="${s.id}">Copy</button><button class="btn sm bad" data-a="delS" data-id="${s.id}">Delete</button>`
+    ? `<button class="btn pri sm" data-a="startS" data-id="${s.id}">Start</button><button class="btn sm" data-a="rosterS" data-id="${s.id}">Người đi (${rosterOf(c, s).length})</button><button class="btn sm" data-a="editS" data-id="${s.id}">Edit</button><button class="btn sm" data-a="copyS" data-id="${s.id}">Copy</button><button class="btn sm bad" data-a="delS" data-id="${s.id}">Delete</button>`
     : s.status === 'active'
       ? `<button class="btn pri sm" data-a="contS" data-id="${s.id}">Continue</button><button class="btn sm" data-a="finS" data-id="${s.id}">Finish</button>`
       : `<button class="btn sm" data-a="viewS" data-id="${s.id}">View</button><button class="btn sm" data-a="copyS" data-id="${s.id}">Copy</button><button class="btn sm bad" data-a="delS" data-id="${s.id}">Delete</button>`;
   return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Buổi đánh</h3><button class="btn pri sm" data-a="newS">＋ Tạo buổi</button></div>
     <div class="seg">${['upcoming', 'active', 'complete'].map((st) => `<button data-a="filt" data-f="${st}" class="${sesFilter === st ? 'on' : ''}">${ST_LABEL[st]} (${cnt(st)})</button>`).join('')}</div>
     ${list.length ? `<div class="list">${list.map((s) => `<div class="sesrow"><div class="t">${esc(sesName(s))}</div>
-      <div class="meta">${s.courts} sân · Choose From ${s.chooseMin}–${s.chooseMax} · ${RET[s.ret]} · ${esc(presetName(s.w, c))}${s.status !== 'upcoming' ? ` · ${(s.games || []).length} trận` : ''}</div>
+      <div class="meta">${s.courts} sân · Choose From ${s.chooseMin}–${s.chooseMax} · ${RET[s.ret]} · ${esc(presetName(s.w, c))}${s.status !== 'upcoming' ? ` · ${(s.games || []).length} trận` : rosterOf(c, s).length ? ` · <b>${rosterOf(c, s).length} người đi</b>` : ''}</div>
       <div class="row">${acts(s)}</div></div>`).join('')}</div>`
     : `<div class="empty">Không có buổi nào ${ST_LABEL[sesFilter].toLowerCase()}.</div>`}</div>`;
 }
@@ -510,7 +539,7 @@ function openSheet(title, body, acts) {
   sheetActs = acts;
   $('sheetBox').innerHTML = `<h2>${title}</h2>${body}<div class="acts">${acts.map((a, i) => `<button class="btn ${a.cls || ''}" data-s="${i}">${a.label}</button>`).join('')}</div>`;
   $('sheet').classList.add('on');
-  markAllPresets();
+  markAllPresets(); applyAllSearches();
   const f = $('sheetBox').querySelector('input[type=text]'); if (f && !('ontouchstart' in window)) f.focus();
 }
 function closeSheet() { $('sheet').classList.remove('on'); }
@@ -545,11 +574,11 @@ function clubForm(title, c, onSave) {
 // ================= THÀNH VIÊN =================
 function playerForm(c, p) {
   const isNew = !p;
-  p = p || { name: '', gender: 'M', strength: 50, ps: 0, pd: 2, px: 2, dp: null, xp: null };
+  p = p || { name: '', gender: 'M', strength: 50, ps: 0, pd: 2, px: 2, dp: null, xp: null, guest: plFilter === 'g' };
   const lock = !isNew && locked(p);
   const prefSel = (id, v) => `<select id="${id}">${PREF.map((t, i) => `<option value="${i}" ${i === Number(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  const others = c.players.filter((x) => x.id !== p.id).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  openSheet(isNew ? 'Thêm thành viên' : 'Sửa thành viên', `
+  const others = c.players.filter((x) => x.id !== p.id && (!x.guest || x.id === p.dp)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  openSheet(isNew ? (p.guest ? 'Thêm khách' : 'Thêm thành viên') : (p.guest ? 'Sửa khách' : 'Sửa thành viên'), `
     <label class="f"><span>Name</span><input type="text" id="pName" maxlength="40" value="${esc(p.name)}" placeholder="Tên hiển thị"></label>
     <div class="g2">
       <label class="f"><span>Male / Female</span><select id="pGen"><option value="M" ${p.gender === 'M' ? 'selected' : ''}>Male</option><option value="F" ${p.gender === 'F' ? 'selected' : ''}>Female</option></select></label>
@@ -562,6 +591,7 @@ function playerForm(c, p) {
     <label class="f"><span>… with</span><select id="pDp"><option value="">No Preference</option>${others.map((x) => `<option value="${x.id}" ${x.id === p.dp ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
     <label class="f"><span>Mixed</span>${prefSel('pX', p.px)}</label>
     <label class="f"><span>… with (chỉ người khác giới)</span><select id="pXp"></select></label>
+    <label class="ck"><input type="checkbox" id="pGuest" ${p.guest ? 'checked' : ''}><span>Khách giao lưu <span class="tiny muted">(không tính vào thành viên, bảng xếp hạng, vinh danh)</span></span></label>
   `, [
     ...(isNew ? [] : [{ label: 'Xóa', cls: 'bad', fn: () => { setTimeout(() => delPlayer(c, p), 0); } }]),
     { label: 'Thôi', cls: 'ghost' },
@@ -590,13 +620,14 @@ function resetStrSheet(c, p) {
 function refreshXp(keep) {
   const { c, p } = playerForm.cur, g = $('pGen').value, sel = $('pXp');
   const cur = keep !== undefined ? keep : sel.value;
-  const opts = c.players.filter((x) => x.id !== p.id && x.gender !== g).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  const opts = c.players.filter((x) => x.id !== p.id && x.gender !== g && (!x.guest || x.id === cur)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   sel.innerHTML = '<option value="">No Preference</option>' + opts.map((x) => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
 }
 function savePlayer(c, p) {
   const name = $('pName').value.trim().replace(/\s+/g, ' ');
   if (!name) { toast('Nhập tên.'); return false; }
-  if (c.players.some((x) => x !== p && norm(x.name) === norm(name))) { toast('Đã có thành viên tên này trong CLB.'); return false; }
+  const dup = c.players.find((x) => x !== p && norm(x.name) === norm(name));
+  if (dup) { toast(dup.guest ? 'Đã có khách tên này (xem ở mục Khách).' : 'Đã có thành viên tên này trong CLB.'); return false; }
   const str = Number(String($('pStr').value).replace(',', '.'));
   if (!(p && locked(p)) && !(str >= 1 && str <= 100)) { toast('Strength từ 1 đến 100.'); return false; }
   const gender = $('pGen').value, xp = $('pXp').value || null, dp = $('pDp').value || null;
@@ -604,6 +635,8 @@ function savePlayer(c, p) {
   const isNew = !p;
   if (isNew) { p = { id: nid('p'), createdAt: Date.now(), history: [] }; c.players.push(p); }
   const oldGender = p.gender;
+  const wasGuest = !!p.guest; p.guest = $('pGuest').checked;
+  if (!isNew && wasGuest !== p.guest) p.history.push({ t: Date.now(), s: p.strength, why: p.guest ? 'Chuyển thành khách' : 'Chuyển thành thành viên' });
   p.name = name; p.gender = gender; p.ps = Number($('pS').value); p.pd = Number($('pD').value); p.px = Number($('pX').value); p.dp = dp; p.xp = xp;
   if (!locked(p)) {
     const s = Math.round(str * 100) / 100;
@@ -620,6 +653,62 @@ function delPlayer(c, p) {
     c.players.forEach((x) => { if (x.dp === p.id) x.dp = null; if (x.xp === p.id) x.xp = null; });
     save(); render(); toast('Đã xóa ' + p.name + '.');
   });
+}
+
+// ================= NGƯỜI ĐI (đăng ký trước cho buổi) + KHÁCH =================
+const rosterOf = (c, s) => (s.roster || []).filter((id) => player(c, id));
+function rosterCount(c, ids) {
+  const ps = ids.map((id) => player(c, id)).filter(Boolean), n = ps.length, m = ps.filter((p) => p.gender === 'M').length, g = ps.filter((p) => p.guest).length;
+  return `<b>${n}</b> người · ${m} nam · ${n - m} nữ${g ? ` · ${g} khách` : ''}${n >= 4 ? ` · gợi ý <b>${Math.max(1, Math.floor(n / 5))}</b> sân` : ''}`;
+}
+/** Chọn người đi cho buổi sắp tới. Mỗi lần tích là lưu ngay (đóng mở lại không mất). */
+function rosterSheet(c, s) {
+  s.roster = rosterOf(c, s);
+  const list = c.players.slice().sort(byRecent(c)), ra = recentAttend(c);
+  const prev = c.sessions.filter((x) => x !== s && x.status !== 'upcoming' && x.run).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')))[0];
+  srchQ.rosL = '';
+  openSheet(`Người đi · ${esc(sesName(s))}`, `<div class="note" id="rosCnt" style="margin:0 0 8px">${rosterCount(c, s.roster)}</div>
+    <div class="row" style="margin-bottom:8px">${prev ? `<button class="btn sm" data-r="prev">Giống buổi trước (${Object.keys(prev.run.ps).filter((id) => player(c, id)).length})</button>` : ''}<button class="btn sm ghost" data-r="none">Bỏ chọn hết</button><button class="btn sm" data-r="guest">＋ Thêm khách</button></div>
+    <div style="margin-bottom:6px">${srchBox('rosL')}</div>
+    <div id="rosL">${list.map((p) => `<label class="ck" data-k="${esc(norm(p.name))}"><input type="checkbox" value="${p.id}" data-ros="1" ${s.roster.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}${gTag(p)} <span class="tiny muted">${p.gender} · ${fix(p.strength, 1)}${ra[p.id] ? ` · đi ${ra[p.id]}/6 buổi gần` : ''}</span></span></label>`).join('') || '<div class="muted small">CLB chưa có ai.</div>'}</div>
+    <div class="empty" data-empty-for="rosL" hidden>Không tìm thấy. Bấm “＋ Thêm khách” nếu là người mới.</div>`,
+  [{ label: 'Xong', cls: 'pri' }]);
+  rosterSheet.cur = { c, s, prev };
+}
+document.getElementById('sheet').addEventListener('change', (e) => {
+  if (!e.target.dataset.ros || !rosterSheet.cur) return;
+  const { c, s } = rosterSheet.cur, id = e.target.value;
+  s.roster = rosterOf(c, s).filter((x) => x !== id); if (e.target.checked) s.roster.push(id);
+  save(); $('rosCnt').innerHTML = rosterCount(c, s.roster);
+});
+document.getElementById('sheet').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-r]'); if (!b || !rosterSheet.cur) return;
+  const { c, s, prev } = rosterSheet.cur;
+  if (b.dataset.r === 'guest') { setTimeout(() => guestSheet(c, (p) => { s.roster = rosterOf(c, s).concat(p.id); save(); render(); rosterSheet(c, s); }, () => rosterSheet(c, s)), 0); return; }
+  s.roster = b.dataset.r === 'prev' ? Object.keys(prev.run.ps).filter((id) => player(c, id)) : [];
+  save(); document.querySelectorAll('#rosL input[data-ros]').forEach((x) => { x.checked = s.roster.includes(x.value); }); $('rosCnt').innerHTML = rosterCount(c, s.roster);
+});
+/** Thêm nhanh một khách giao lưu (chỉ đi một buổi, không phải thành viên CLB). */
+function guestSheet(c, onDone, onCancel) {
+  const mem = members(c).slice().sort((a, b) => b.strength - a.strength);
+  openSheet('Thêm khách giao lưu', `<div class="small muted" style="margin-bottom:10px">Khách được xếp trận và tính kết quả như mọi người, nhưng không hiện ở danh sách thành viên, bảng xếp hạng hay vinh danh. Lần sau khách quay lại thì tìm tên là thấy.</div>
+    <label class="f"><span>Tên</span><input type="text" id="gName" maxlength="40" placeholder="Ví dụ: Tuấn (CLB Hòa Bình)"></label>
+    <div class="g2"><label class="f"><span>Nam / Nữ</span><select id="gGen"><option value="M">Nam</option><option value="F">Nữ</option></select></label>
+    <label class="f"><span>Strength ước lượng</span><input type="number" id="gStr" inputmode="decimal" min="1" max="100" step="0.5" value="45"></label></div>
+    <div class="hint" id="gLvl" style="margin:-6px 0 10px">${esc(levelOf(45))}</div>
+    ${mem.length ? `<label class="f"><span>Hoặc: mạnh ngang ai trong CLB?</span><select id="gLike"><option value="">— chọn để lấy Strength của người đó —</option>${mem.map((p) => `<option value="${p.strength}">${esc(p.name)} · ${fix(p.strength, 1)}</option>`).join('')}</select></label>` : ''}`,
+  [{ label: 'Thôi', cls: 'ghost', fn: () => { if (onCancel) setTimeout(onCancel, 0); } }, { label: 'Thêm khách', cls: 'pri', fn: () => {
+    const name = $('gName').value.trim().replace(/\s+/g, ' '), str = Math.round(Number(String($('gStr').value).replace(',', '.')) * 100) / 100;
+    if (!name) { toast('Nhập tên.'); return false; }
+    const dup = c.players.find((x) => norm(x.name) === norm(name));
+    if (dup) { toast(`Đã có ${dup.guest ? 'khách' : 'thành viên'} tên “${dup.name}”: tìm trong danh sách, hoặc thêm chữ để phân biệt.`); return false; }
+    if (!(str >= 1 && str <= 100)) { toast('Strength từ 1 đến 100.'); return false; }
+    const p = { id: nid('p'), name, gender: $('gGen').value, strength: str, initial: str, ps: 0, pd: 2, px: 2, dp: null, xp: null, guest: true, createdAt: Date.now(), history: [{ t: Date.now(), s: str, why: 'Khách: Strength ước lượng' }] };
+    c.players.push(p); save(); toast(`Đã thêm khách ${name}.`);
+    if (onDone) setTimeout(() => onDone(p), 0);
+  } }]);
+  $('gStr').addEventListener('input', (e) => { $('gLvl').textContent = levelOf(e.target.value); });
+  if ($('gLike')) $('gLike').addEventListener('change', (e) => { if (e.target.value) { $('gStr').value = e.target.value; $('gLvl').textContent = levelOf(e.target.value); } });
 }
 
 // ================= BUỔI ĐÁNH =================
@@ -857,6 +946,8 @@ async function shareSession(c, s) {
 
 // ---------- giao diện buổi ----------
 let statView = 'played';
+const ciOpen = {}; // nhớ mục Check-In đang mở / đóng của từng buổi
+document.addEventListener('toggle', (e) => { if (e.target.id === 'ciD') ciOpen[e.target.dataset.sid] = e.target.open; }, true);
 function viewSession(c, s) {
   ensureRun(s);
   const ro = s.status !== 'active';
@@ -887,8 +978,10 @@ function viewSession(c, s) {
       <button class="btn ghost" data-a="manual">＋ Trận tự chọn</button></div>`;
   // người chơi
   const Q = queueOf(c, s), N = Math.min(Q.length, s.chooseMax), P = pausedOf(c, s);
-  const absent = c.players.filter((p) => !s.run.ps[p.id]).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  const qItem = (id, i, btn) => `<div class="qi ${i < N && btn === 'pause' ? 'win' : ''}"><span class="n">${i + 1}</span><span><b>${esc(pname(c, id))}</b> <span class="tiny muted">${fix(pstr(c, id), 1)} · ${cnt[id] || 0} trận${s.run.ps[id].skipped ? ` · bỏ qua ${s.run.ps[id].skipped}` : ''}</span></span>${ro ? '' : btn === 'pause' ? `<button class="btn ghost sm" data-a="pause" data-id="${id}">Pause</button>` : `<button class="btn sm" data-a="resume" data-id="${id}">Resume</button>`}</div>`;
+  const ros = rosterOf(c, s), reg = ros.filter((id) => !s.run.ps[id]).map((id) => player(c, id)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  const absent = c.players.filter((p) => !s.run.ps[p.id] && !ros.includes(p.id)).sort(byRecent(c));
+  const ciRow = (p, i, k) => `<div class="qi" ${k ? `data-k="${esc(norm(p.name))}"` : ''}><span class="n">${i + 1}</span><span><b>${esc(p.name)}</b>${gTag(p)} <span class="tiny muted">${p.gender} · ${fix(p.strength, 1)}</span></span><button class="btn pri sm" data-a="checkin" data-id="${p.id}">Add to Queue</button></div>`;
+  const qItem = (id, i, btn) => `<div class="qi ${i < N && btn === 'pause' ? 'win' : ''}"><span class="n">${i + 1}</span><span><b>${esc(pname(c, id))}</b>${gTag(player(c, id))} <span class="tiny muted">${fix(pstr(c, id), 1)} · ${cnt[id] || 0} trận${s.run.ps[id].skipped ? ` · bỏ qua ${s.run.ps[id].skipped}` : ''}</span></span>${ro ? '' : btn === 'pause' ? `<button class="btn ghost sm" data-a="pause" data-id="${id}">Pause</button>` : `<button class="btn sm" data-a="resume" data-id="${id}">Resume</button>`}</div>`;
   // trận
   const gl = s.games.slice().reverse().map((g) => {
     const mid = g.status === 'done' ? `${g.sa} - ${g.sb}` : g.status === 'playing' ? 'PLAYING' : g.status === 'chosen' ? 'CHOSEN' : g.status === 'cancelled' ? 'CANCELLED' : 'ABANDONED';
@@ -912,7 +1005,7 @@ function viewSession(c, s) {
     ${ids.length ? `<div class="tblwrap"><table class="st"><thead><tr><th>Name</th>${V[statView].map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${ids.map((id) => `<tr><td>${esc(pname(c, id))}</td>${cell(st[id]).map((v) => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">Chưa có ai.</div>'}`;
   const top = ro ? '' : `<div class="card"><div class="bar"><span>Có mặt <b>${Object.keys(s.run.ps).length}</b></span><span>Hàng chờ <b>${Q.length}</b></span><span>Tạm nghỉ <b>${P.length}</b></span><span>Choose From <b>${s.chooseMin}–${s.chooseMax}</b></span></div>
       <div class="g3" style="margin-top:10px"><label class="f"><span>Play To</span><select id="rPlay">${[21, 15, 11].map((v) => `<option ${v === s.run.playTo ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="f"><span>Time Limit</span><select id="rLim"><option value="0">Không</option>${Array.from({ length: 16 }, (_, i) => i + 5).map((v) => `<option value="${v}" ${v === s.run.timeLimit ? 'selected' : ''}>${v} phút</option>`).join('')}</select></label>
+      <label class="f"><span>Time Limit</span><select id="rLim"><option value="0">Tắt</option>${Array.from({ length: 16 }, (_, i) => i + 5).map((v) => `<option value="${v}" ${v === s.run.timeLimit ? 'selected' : ''}>${v} phút</option>`).join('')}</select></label>
       <label class="f"><span>Sân</span><button class="btn block" data-a="addCt">＋ Add Extra Court</button></label></div></div>`;
   return `${top}
   ${ro ? `<div class="card"><div class="bar"><span>${ST_LABEL[s.status]}</span><span><b>${Object.keys(s.run.ps).length}</b> người</span><span><b>${done.length}</b> trận</span>${s.startedAt && s.finishedAt ? `<span><b>${Math.round((s.finishedAt - s.startedAt) / 60000)}</b> phút</span>` : ''}</div><div class="row" style="margin-top:10px"><button class="btn pri" data-a="shareImg">Chia sẻ ảnh</button><button class="btn" data-a="shareLink">Gửi link</button><button class="btn" data-a="share">Chia sẻ chữ</button></div></div>` : `
@@ -920,8 +1013,14 @@ function viewSession(c, s) {
   <div class="card"><h3>Up Next</h3>${upCards || '<div class="muted small">Chưa có trận nào được chọn.</div>'}${chooseBox}</div>
   <div class="card"><h3>Queue (${Q.length})</h3>${Q.length ? `<div class="qlist">${Q.map((id, i) => qItem(id, i, 'pause')).join('')}</div><div class="hint" style="margin-top:6px">Viền vàng: ${N} người đầu hàng đang được xét khi chọn trận.</div>` : '<div class="muted small">Hàng chờ trống.</div>'}
     ${P.length ? `<h3 style="margin-top:14px">Paused (${P.length})</h3><div class="qlist">${P.map((id, i) => qItem(id, i, 'resume')).join('')}</div>` : ''}
-    <details style="margin-top:14px" ${Object.keys(s.run.ps).length ? '' : 'open'}><summary>Check-In (${absent.length} chưa đến)</summary>
-      ${absent.length ? `<div class="row" style="margin:8px 0"><button class="btn sm" data-a="allIn">Thêm tất cả vào hàng chờ</button></div><div class="qlist">${absent.map((p, i) => `<div class="qi"><span class="n">${i + 1}</span><span><b>${esc(p.name)}</b> <span class="tiny muted">${p.gender} · ${fix(p.strength, 1)}</span></span><button class="btn pri sm" data-a="checkin" data-id="${p.id}">Add to Queue</button></div>`).join('')}</div>` : '<div class="muted small" style="margin-top:6px">Mọi thành viên đã có mặt.</div>'}
+    <details id="ciD" data-sid="${s.id}" style="margin-top:14px" ${(ciOpen[s.id] !== undefined ? ciOpen[s.id] : !Object.keys(s.run.ps).length || reg.length) ? 'open' : ''}><summary>Check-In${ros.length ? ` · đăng ký ${ros.length - reg.length}/${ros.length} đã đến` : ''}</summary>
+      ${ros.length ? `<div class="subh">Đã đăng ký, chưa đến (${reg.length})</div>
+        ${reg.length ? `<div class="row" style="margin:6px 0"><button class="btn sm pri" data-a="regIn">Tất cả ${reg.length} người đăng ký đã đến</button></div><div class="qlist">${reg.map((p, i) => ciRow(p, i)).join('')}</div>` : '<div class="muted small" style="margin:4px 0">Mọi người đăng ký đã có mặt.</div>'}` : '<div class="hint" style="margin:6px 0">Mẹo: chọn trước “Người đi” ở danh sách buổi để lúc này chỉ cần 1 chạm.</div>'}
+      <div class="subh">${ros.length ? 'Người khác' : 'Thành viên'} (${absent.length})</div>
+      <div class="row" style="margin:6px 0;flex-wrap:nowrap"><div style="flex:1">${srchBox('ciL')}</div><button class="btn sm" data-a="addGuest">＋ Khách</button></div>
+      ${!ros.length && absent.length && absent.length <= 24 ? `<div class="row" style="margin:0 0 6px"><button class="btn sm ghost" data-a="allIn">Thêm tất cả vào hàng chờ</button></div>` : ''}
+      <div class="qlist" id="ciL">${absent.map((p, i) => ciRow(p, i, 1)).join('')}</div>
+      <div class="empty" data-empty-for="ciL" hidden>Không tìm thấy. Bấm “＋ Khách” nếu là người mới.</div>
     </details></div>`}
   <div class="card"><h3>Games</h3>${counts}<div class="gl" style="margin-top:10px">${gl || '<div class="muted small">Chưa có trận.</div>'}</div></div>
   <div class="card"><h3>Player Stats</h3>${statTbl}<div class="hint" style="margin-top:6px">Played “1+1”: đã đánh 1, đang có 1 trận chọn sẵn / đang đánh. Played %, Mixing %: so với người cao nhất. W/L/D %: hòa tính ½. Avg: cách biệt điểm trung bình mỗi trận.</div></div>
@@ -952,8 +1051,10 @@ document.getElementById('sheet').addEventListener('click', (e) => {
 function manualSheet(c, s) {
   const list = playersPresentFree(c, s);
   if (list.length < 4) return toast('Cần ít nhất 4 người đang có mặt và chưa vào trận.');
+  srchQ.mnL = '';
   openSheet('Trận tự chọn', `<div class="small muted" style="margin-bottom:8px">Chọn đúng 4 người (cả người đang tạm nghỉ). Trận tự chọn mặc định <b>không tính Strength</b>; lúc nhập kết quả có thể bật lên.</div>
-    ${list.map((id) => `<label class="ck"><input type="checkbox" value="${id}"><span>${esc(pname(c, id))} <span class="tiny muted">${(player(c, id) || {}).gender} · ${fix(pstr(c, id), 1)}${s.run.ps[id].paused ? ' · tạm nghỉ' : ''}</span></span></label>`).join('')}`,
+    ${list.length > 8 ? `<div style="margin-bottom:6px">${srchBox('mnL')}</div>` : ''}<div id="mnL">
+    ${list.map((id) => `<label class="ck" data-k="${esc(norm(pname(c, id)))}"><input type="checkbox" value="${id}"><span>${esc(pname(c, id))} <span class="tiny muted">${(player(c, id) || {}).gender} · ${fix(pstr(c, id), 1)}${s.run.ps[id].paused ? ' · tạm nghỉ' : ''}</span></span></label>`).join('')}</div>`,
   [{ label: 'Thôi', cls: 'ghost' }, { label: 'Tiếp: chia đội', cls: 'pri', fn: () => {
     const four = [...document.querySelectorAll('#sheet input[type=checkbox]:checked')].map((x) => x.value);
     if (four.length !== 4) { toast(`Đang chọn ${four.length} người — cần đúng 4.`); return false; }
@@ -1100,7 +1201,7 @@ function sesOrder(c) { return c.sessions.filter((s) => s.status !== 'upcoming' &
 function strengthAt(p, T) { let v = p.history.length ? p.history[0].s : p.strength; for (const h of p.history) { if (h.t <= T) v = h.s; else break; } return v; }
 const doneGames = (c) => sesOrder(c).flatMap((s) => (s.games || []).filter((g) => g.status === 'done').map((g) => Object.assign({ ses: s }, g)));
 function honors(c) {
-  const cs = clubStats(c), P = c.players;
+  const cs = clubStats(c), P = members(c);
   const win = P.map((p) => ({ p, d: derived(cs[p.id]) })).filter((x) => x.d.games >= 10).sort((a, b) => b.d.win - a.d.win || b.d.games - a.d.games).slice(0, 3)
     .map((x) => ({ name: x.p.name, id: x.p.id, val: fix(x.d.win, 1) + '%', sub: `${x.d.games} trận` }));
   const ses = P.map((p) => ({ p, n: (cs[p.id] || {}).sessions || 0, g: (cs[p.id] || {}).games || 0 })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || b.g - a.g).slice(0, 3)
@@ -1112,7 +1213,7 @@ function honors(c) {
     [[g.a, g.sa - g.sb], [g.b, g.sb - g.sa]].forEach(([t, m]) => { const k = t.slice().sort().join('|'), x = pair[k] || (pair[k] = { ids: t.slice().sort(), g: 0, w: 0, d: 0 }); x.g++; if (m > 0) x.w++; else if (m === 0) x.d++; });
   });
   const imp = P.filter((p) => gain[p.id] > 0).sort((a, b) => gain[b.id] - gain[a.id]).slice(0, 3).map((p) => ({ name: p.name, id: p.id, val: sgn(gain[p.id], 2), sub: `nay ${fix(p.strength, 2)}` }));
-  const pr = Object.values(pair).filter((x) => x.g >= 3 && x.ids.every((id) => player(c, id))).map((x) => Object.assign(x, { pct: 100 * (x.w + x.d / 2) / x.g }))
+  const pr = Object.values(pair).filter((x) => x.g >= 3 && x.ids.every((id) => player(c, id) && !player(c, id).guest)).map((x) => Object.assign(x, { pct: 100 * (x.w + x.d / 2) / x.g }))
     .sort((a, b) => b.pct - a.pct || b.g - a.g).slice(0, 3).map((x) => ({ name: x.ids.map((id) => pname(c, id)).join(' + '), val: fix(x.pct, 0) + '%', sub: `${x.g} trận cùng nhau` }));
   return [
     ['Win% cao nhất', 'Tối thiểu 10 trận tính điểm', win],
@@ -1125,24 +1226,24 @@ let statSel = {}, perSes = 'people';
 function viewStats(c) {
   const order = sesOrder(c), cs = clubStats(c), games = doneGames(c);
   const present = order.map((s) => Object.keys(s.run.ps).length);
-  const tiles = [[order.length, 'buổi'], [games.length, 'trận'], [c.players.length, 'thành viên'], [order.length ? fix(present.reduce((a, b) => a + b, 0) / order.length, 1) : '—', 'người / buổi']];
-  const rank = c.players.slice().sort((a, b) => b.strength - a.strength);
+  const tiles = [[order.length, 'buổi'], [games.length, 'trận'], [members(c).length, 'thành viên'], [order.length ? fix(present.reduce((a, b) => a + b, 0) / order.length, 1) : '—', 'người / buổi']];
+  const rank = members(c).sort((a, b) => b.strength - a.strength);
   const rankSvg = rank.length ? hbar(rank.map((p) => { const d = derived(cs[p.id]); return { label: p.name, v: p.strength, tip: `${p.name}\nStrength ${fix(p.strength, 2)} · ${levelOf(p.strength)}\n${d.sessions} buổi · ${d.games} trận${d.win != null ? ` · Win ${fix(d.win, 1)}%` : ''}`, tap: { a: 'prof', id: p.id } }; }), { fmt: (v) => fix(v, 1), min: 50, label: 'Bảng xếp hạng Strength' }) : '<div class="empty">Chưa có thành viên.</div>';
   // Strength theo buổi: tối đa 4 người
-  let sel = (statSel[c.id] || []).filter((id) => player(c, id));
-  if (!statSel[c.id]) sel = c.players.slice().sort((a, b) => ((cs[b.id] || {}).games || 0) - ((cs[a.id] || {}).games || 0) || b.strength - a.strength).slice(0, Math.min(4, c.players.length)).map((p) => p.id);
+  let sel = (statSel[c.id] || []).filter((id) => player(c, id) && !player(c, id).guest);
+  if (!statSel[c.id]) sel = members(c).sort((a, b) => ((cs[b.id] || {}).games || 0) - ((cs[a.id] || {}).games || 0) || b.strength - a.strength).slice(0, Math.min(4, c.players.length)).map((p) => p.id);
   statSel[c.id] = sel;
   const labels = ['Đầu', ...order.map(ddmm)];
   const series = sel.map((id, i) => { const p = player(c, id); return { name: p.name, color: SER[i], vals: [order.length ? strengthAt(p, (order[0].startedAt || 0) - 1) : p.strength, ...order.map((s) => (s.run.ps[id] ? strengthAt(p, s.finishedAt || Date.now()) : null))] }; });
   // giữ đường liền: người vắng buổi thì lấy giá trị cũ
   series.forEach((sr, k) => { const p = player(c, sel[k]); sr.vals = sr.vals.map((v, i) => (v != null || i === 0 ? v : strengthAt(p, order[i - 1].finishedAt || Date.now()))); });
-  const chips = c.players.slice().sort((a, b) => a.name.localeCompare(b.name, 'vi')).map((p) => { const i = sel.indexOf(p.id); return `<button class="chip ${i >= 0 ? 'on' : ''}" data-a="selP" data-id="${p.id}">${i >= 0 ? `<i style="background:${SER[i]}"></i>` : ''}${esc(p.name)}</button>`; }).join('');
+  const chips = members(c).sort((a, b) => a.name.localeCompare(b.name, 'vi')).map((p) => { const i = sel.indexOf(p.id); return `<button class="chip ${i >= 0 ? 'on' : ''}" data-k="${esc(norm(p.name))}" data-a="selP" data-id="${p.id}">${i >= 0 ? `<i style="background:${SER[i]}"></i>` : ''}${esc(p.name)}</button>`; }).join('');
   const last = order.slice(-12);
   const cols = last.map((s) => { const n = Object.keys(s.run.ps).length, g = s.games.filter((x) => x.status === 'done').length; return { label: ddmm(s), v: perSes === 'people' ? n : g, tip: `${sesName(s)}\n${n} người · ${g} trận` }; });
   const hb = honors(c).map(([t, sub, list]) => `<div class="hon"><div class="t">${t}</div><div class="tiny muted">${sub}</div>${list.length ? list.map((x, i) => `<div class="hr" ${x.id ? `data-a="prof" data-id="${x.id}"` : ''}><span class="m m${i}">${i + 1}</span><span class="grow">${esc(x.name)}<div class="tiny muted">${esc(x.sub)}</div></span><b>${esc(x.val)}</b></div>`).join('') : '<div class="tiny muted" style="margin-top:6px">Chưa đủ dữ liệu.</div>'}</div>`).join('');
   return `<div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
   <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Bảng xếp hạng Strength</h3><button class="btn sm" data-a="shareClubImg">Chia sẻ ảnh</button></div>${rankSvg}<div class="hint">Chạm vào một người để xem hồ sơ.</div></div>
-  <div class="card"><h3>Strength theo buổi</h3><div class="chips">${chips}</div>${order.length ? lineChart('lcClub', labels, series, { label: 'Strength theo buổi' }) : '<div class="empty">Chưa có buổi nào đã chơi.</div>'}<div class="hint">Chọn tối đa 4 người để so. Mỗi điểm là Strength lúc kết thúc buổi.</div></div>
+  <div class="card"><h3>Strength theo buổi</h3>${members(c).length > 12 ? `<div style="margin-bottom:6px">${srchBox('stC', 'Tìm người để so (không cần dấu)…')}</div>` : ''}<div class="chips" id="stC">${chips}</div>${order.length ? lineChart('lcClub', labels, series, { label: 'Strength theo buổi' }) : '<div class="empty">Chưa có buổi nào đã chơi.</div>'}<div class="hint">Chọn tối đa 4 người để so. Mỗi điểm là Strength lúc kết thúc buổi.</div></div>
   <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Mỗi buổi</h3><div class="seg" style="margin:0"><button data-a="perSes" data-v="people" class="${perSes === 'people' ? 'on' : ''}">Số người</button><button data-a="perSes" data-v="games" class="${perSes === 'games' ? 'on' : ''}">Số trận</button></div></div>${cols.length ? vbar(cols, { label: perSes === 'people' ? 'Số người mỗi buổi' : 'Số trận mỗi buổi', color: perSes === 'people' ? POS : SER[2] }) : '<div class="empty">Chưa có buổi nào đã chơi.</div>'}${order.length > 12 ? '<div class="hint">12 buổi gần nhất.</div>' : ''}</div>
   <div class="card"><h3>Bảng vinh danh</h3><div class="honors">${hb}</div></div>`;
 }
@@ -1166,7 +1267,7 @@ function viewProfile(c, p) {
   <div class="card"><h3>Theo từng buổi</h3>${rows ? `<div class="tblwrap"><table class="st"><thead><tr><th>Buổi</th><th>Trận</th><th>T-B-H</th><th>Strength ±</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="muted small">Chưa có.</div>'}</div>
   <div class="card"><h3>Hay đánh cùng</h3>${relTbl(rel((my) => my.filter((x) => x !== p.id)), 'Partner')}<h3 style="margin-top:14px">Hay gặp</h3>${relTbl(rel((my, op) => op), 'Đối thủ')}<div class="hint">Tính mọi trận đã đánh, kể cả trận tự chọn.</div></div>
   <div class="card"><h3>Trận gần đây</h3><div class="gl">${recent || '<div class="muted small">Chưa có trận.</div>'}</div></div>
-  <div class="row"><button class="btn" data-a="editP" data-id="${p.id}">Sửa thông tin</button></div>`;
+  <div class="row"><button class="btn" data-a="editP" data-id="${p.id}">Sửa thông tin</button>${p.guest ? `<button class="btn pri" data-a="toMember" data-id="${p.id}">Chuyển thành thành viên</button>` : ''}</div>`;
 }
 function sessionCharts(c, s) {
   const st = sesStats(c, s), ids = Object.keys(st).filter((id) => player(c, id));
@@ -1236,9 +1337,9 @@ function sessionImage(c, s) {
   return cv;
 }
 function clubImage(c) {
-  const cs = clubStats(c), rank = c.players.slice().sort((a, b) => b.strength - a.strength).slice(0, 24), hon = honors(c).filter((x) => x[2].length);
+  const cs = clubStats(c), rank = members(c).sort((a, b) => b.strength - a.strength).slice(0, 24), hon = honors(c).filter((x) => x[2].length);
   const h = 300 + 40 + 70 + rank.length * 50 + (hon.length ? 60 + Math.ceil(hon.length / 2) * 250 : 0) + 100;
-  const { cv, x, W } = cvBase(h, 'Bảng xếp hạng Strength', `${c.players.length} thành viên · ${sesOrder(c).length} buổi`, c.name);
+  const { cv, x, W } = cvBase(h, 'Bảng xếp hạng Strength', `${members(c).length} thành viên · ${sesOrder(c).length} buổi`, c.name);
   let y = 350;
   cvText(x, '#', 60, y + 30, { s: 24, c: '#8f9bb3', a: 'center' }); cvText(x, 'Strength', 1040, y + 30, { s: 24, c: '#8f9bb3', a: 'right' }); y += 60;
   const max = Math.max(50, ...rank.map((p) => p.strength));
@@ -1390,6 +1491,9 @@ document.addEventListener('click', (e) => {
     // ----- điều phối -----
     backSes: () => go(`#/c/${c.id}/sessions`),
     backProf: () => go(`#/c/${c.id}/players`),
+    plf: () => { plFilter = el.dataset.v; srchQ.plT = ''; render(); },
+    rosterS: () => rosterSheet(c, findSes(c, el.dataset.id)),
+    toMember: () => { const p = player(c, el.dataset.id); confirmSheet('Chuyển thành thành viên?', `<b>${esc(p.name)}</b> sẽ hiện trong danh sách thành viên, bảng xếp hạng và vinh danh. Mọi trận đã đánh và Strength giữ nguyên.`, 'Chuyển', () => { p.guest = false; p.history.push({ t: Date.now(), s: p.strength, why: 'Chuyển thành thành viên' }); save(); render(); toast(`${p.name} đã là thành viên.`); }); },
     prof: () => { hideTip(); go(`#/c/${c.id}/p/${el.dataset.id}`); },
     selP: () => { const sel = statSel[c.id] || [], id = el.dataset.id, i = sel.indexOf(id); if (i >= 0) sel.splice(i, 1); else if (sel.length >= 4) return toast('Tối đa 4 người để dễ nhìn. Bỏ chọn một người trước.'); else sel.push(id); statSel[c.id] = sel; render(); },
     perSes: () => { perSes = el.dataset.v; render(); },
@@ -1416,7 +1520,9 @@ document.addEventListener('click', (e) => {
       if (others.length) ps[id].base = Math.max(ps[id].base || 0, Math.min(...others.map((x) => (cnt[x] || 0) + (ps[x].base || 0))) - (cnt[id] || 0));
       ps[id].paused = false; logEv(S, 'Hết nghỉ', pname(c, id)); save(); render();
     },
-    checkin: () => { checkIn(c, S, el.dataset.id); save(); render(); },
+    checkin: () => { checkIn(c, S, el.dataset.id); srchQ.ciL = ''; save(); render(); },
+    regIn: () => { rosterOf(c, S).filter((id) => !S.run.ps[id]).sort((a, b) => pname(c, a).localeCompare(pname(c, b), 'vi')).forEach((id) => checkIn(c, S, id)); save(); render(); toast('Đã đưa người đăng ký vào hàng chờ.'); },
+    addGuest: () => guestSheet(c, (p) => { checkIn(c, S, p.id); S.roster = rosterOf(c, S).concat(p.id); save(); render(); }),
     allIn: () => { c.players.filter((p) => !S.run.ps[p.id]).sort((a, b) => a.name.localeCompare(b.name, 'vi')).forEach((p) => checkIn(c, S, p.id)); save(); render(); },
     sv: () => { statView = el.dataset.v; render(); },
     saveW: () => { const w = curW('r'); S.w = w; logEv(S, 'Đổi trọng số', `${presetName(w, c)}: ${w.join(' ')}`); save(); render(); toast(`Đã lưu trọng số (${presetName(w, c)}) cho buổi này.`); },
@@ -1616,7 +1722,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
 }
-window.__app = { get D() { return D; }, save, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, PRESETS, get SY() { return SY; }, get syState() { return syState; }, syncPush, syncPull, presetName, logData, encodeLog, decodeLog, lockCount, balTag, sessionImage, clubImage, honors, sesOrder };
+window.__app = { get D() { return D; }, save, saveNow, render, route, pickBest, chooseState, queueOf, waitingOf, freeCourts, strengthDelta, sesStats, clubStats, shareText, checkIn, doChoose, startGame, finishGame, ensureRun, K, rosterOf, members, PRESETS, get SY() { return SY; }, get syState() { return syState; }, syncPush, syncPull, presetName, logData, encodeLog, decodeLog, lockCount, balTag, sessionImage, clubImage, honors, sesOrder };
 </script>
 </body>
 </html>
