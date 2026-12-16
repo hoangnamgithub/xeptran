@@ -51,6 +51,7 @@
   .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; text-align: center; min-width: 0; }
   .tile b { display: block; font-size: 19px; } .tile span { display: block; font-size: 11px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
   .srch { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-size: 16px; }
+  tr.dim td { opacity: .55; }
   .subh { margin-top: 10px; font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; color: var(--muted); }
@@ -194,7 +195,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 
 // ================= HẰNG SỐ =================
 const W_DEF = [10, 10, 10, 10, 10, 5, 5, 5, 5];
@@ -374,7 +375,7 @@ const srchBox = (id, ph) => `<input type="search" class="srch" data-for="${id}" 
 function applySearch(id) {
   const box = $(id); if (!box) return;
   const q = norm(srchQ[id] || ''); let n = 0;
-  box.querySelectorAll('[data-k]').forEach((el) => { const ok = !q || el.dataset.k.includes(q); el.style.display = ok ? '' : 'none'; if (ok) n++; });
+  box.querySelectorAll('[data-k]').forEach((el) => { const ok = q ? el.dataset.k.includes(q) : !el.dataset.hid; el.style.display = ok ? '' : 'none'; if (ok) n++; });
   const em = document.querySelector(`[data-empty-for="${id}"]`); if (em) em.hidden = n > 0 || !q;
 }
 function applyAllSearches() { document.querySelectorAll('.srch').forEach((i) => applySearch(i.dataset.for)); }
@@ -382,7 +383,7 @@ document.addEventListener('input', (e) => { const t = e.target; if (t.classList 
 // ----- khách giao lưu: người chơi có p.guest = true; không tính là thành viên CLB -----
 const members = (c) => c.players.filter((p) => !p.guest);
 const guests = (c) => c.players.filter((p) => p.guest);
-const clubCount = (c) => { const g = guests(c).length; return `${members(c).length} thành viên${g ? ` · ${g} khách` : ''}`; };
+const clubCount = (c) => { const g = guests(c).filter((p) => !p.hidden).length; return `${members(c).length} thành viên${g ? ` · ${g} khách` : ''}`; };
 /** Mức độ hay đi: số buổi có mặt trong 6 buổi gần nhất (để xếp người hay đi lên đầu). */
 function recentAttend(c) {
   const m = {}; c.sessions.filter((s) => s.status !== 'upcoming' && s.run).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || ''))).slice(0, 6)
@@ -390,7 +391,11 @@ function recentAttend(c) {
   return m;
 }
 const byRecent = (c) => { const ra = recentAttend(c); return (a, b) => (ra[b.id] || 0) - (ra[a.id] || 0) || (a.guest ? 1 : 0) - (b.guest ? 1 : 0) || a.name.localeCompare(b.name, 'vi'); };
-const gTag = (p) => (p && p.guest ? ' <span class="pill gray">khách</span>' : '');
+const gTag = (p) => (p && p.guest ? ` <span class="pill gray">khách${p.hidden ? ' · đã ẩn' : ''}</span>` : '');
+const isHid = (p) => !!(p && p.guest && p.hidden);
+/** Khách đã ẩn được chọn lại (đến chơi tiếp) thì tự hiện lại. */
+function unhide(p) { if (isHid(p)) { p.hidden = false; return true; } return false; }
+const hidNote = (n) => (n ? `<div class="tiny muted" style="margin:-2px 0 6px">${n} khách đã ẩn không hiện ở đây; gõ tên để tìm nếu họ quay lại.</div>` : '');
 
 // ================= VẼ =================
 function render() { renderView(); syRefresh(); applyAllSearches(); }
@@ -473,12 +478,13 @@ function viewPlayers(c) {
   const cs = clubStats(c);
   const rows = list.map((p) => {
     const d = derived(cs[p.id]);
-    return `<tr data-k="${esc(norm(p.name))}"><td class="nm" data-a="prof" data-id="${p.id}">${esc(p.name)}</td><td class="l">${p.gender}</td><td>${d.sessions}</td><td>${d.games}</td><td>${fix(d.gs, 1)}</td><td>${fix(d.win, 1)}</td><td>${fix(d.wplus, 1)}</td><td>${fix(d.lminus, 1)}</td><td><b>${fix(p.strength, 2)}</b></td><td>${p.ps}</td><td>${p.pd}</td><td>${p.px}</td><td class="l">${nm(p.dp)}</td><td class="l">${nm(p.xp)}</td></tr>`;
+    return `<tr data-k="${esc(norm(p.name))}" ${p.hidden ? 'class="dim"' : ''}><td class="nm" data-a="prof" data-id="${p.id}">${esc(p.name)}${p.hidden ? ' <span class="tiny muted">(đã ẩn)</span>' : ''}</td><td class="l">${p.gender}</td><td>${d.sessions}</td><td>${d.games}</td><td>${fix(d.gs, 1)}</td><td>${fix(d.win, 1)}</td><td>${fix(d.wplus, 1)}</td><td>${fix(d.lminus, 1)}</td><td><b>${fix(p.strength, 2)}</b></td><td>${p.ps}</td><td>${p.pd}</td><td>${p.px}</td><td class="l">${nm(p.dp)}</td><td class="l">${nm(p.xp)}</td></tr>`;
   }).join('');
   return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px">
       <button class="btn pri" data-a="newP">＋ ${plFilter === 'g' ? 'Thêm khách' : 'Thêm thành viên'}</button>
       <div class="row small"><span class="muted">Sắp xếp</span><div class="seg" style="margin:0"><button data-a="sort" data-s="name" class="${sortBy === 'name' ? 'on' : ''}">Tên</button><button data-a="sort" data-s="strength" class="${sortBy === 'strength' ? 'on' : ''}">Strength</button></div></div></div>
     ${gs ? `<div class="seg"><button data-a="plf" data-v="m" class="${plFilter === 'm' ? 'on' : ''}">Thành viên (${members(c).length})</button><button data-a="plf" data-v="g" class="${plFilter === 'g' ? 'on' : ''}">Khách (${gs})</button></div>` : ''}
+    ${plFilter === 'g' && guests(c).some((p) => !p.hidden) ? `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" data-a="hideAllG">Ẩn tất cả khách (${guests(c).filter((p) => !p.hidden).length})</button></div>` : ''}
     ${c.players.length > 8 ? `<div style="margin-bottom:8px">${srchBox('plT')}</div>` : ''}
     ${list.length ? `<div class="tblwrap"><table class="st"><thead><tr><th>Name</th><th>M/F</th><th>Sessions</th><th>Games</th><th>G/S</th><th>Win%</th><th>W+</th><th>L-</th><th>Strength</th><th>S</th><th>D</th><th>X</th><th style="text-align:left">DP</th><th style="text-align:left">XP</th></tr></thead><tbody id="plT">${rows}</tbody></table></div><div class="empty" data-empty-for="plT" hidden>Không tìm thấy ai.</div>
     <div class="hint" style="margin-top:8px">Chạm vào tên để xem hồ sơ và sửa. Vuốt ngang để xem hết cột. S/D/X: 0 = No, 1 = Relaxed/Social, 2 = Balanced, 3 = Challenging/Competitive. DP/XP: partner ưa thích đánh đôi / đôi nam nữ. Win% tính hòa là ½ trận thắng; W+ / L- là cách biệt điểm trung bình khi thắng / thua.</div>`
@@ -635,7 +641,7 @@ function savePlayer(c, p) {
   const isNew = !p;
   if (isNew) { p = { id: nid('p'), createdAt: Date.now(), history: [] }; c.players.push(p); }
   const oldGender = p.gender;
-  const wasGuest = !!p.guest; p.guest = $('pGuest').checked;
+  const wasGuest = !!p.guest; p.guest = $('pGuest').checked; if (!p.guest) p.hidden = false;
   if (!isNew && wasGuest !== p.guest) p.history.push({ t: Date.now(), s: p.strength, why: p.guest ? 'Chuyển thành khách' : 'Chuyển thành thành viên' });
   p.name = name; p.gender = gender; p.ps = Number($('pS').value); p.pd = Number($('pD').value); p.px = Number($('pX').value); p.dp = dp; p.xp = xp;
   if (!locked(p)) {
@@ -668,9 +674,10 @@ function rosterSheet(c, s) {
   const prev = c.sessions.filter((x) => x !== s && x.status !== 'upcoming' && x.run).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')))[0];
   srchQ.rosL = '';
   openSheet(`Người đi · ${esc(sesName(s))}`, `<div class="note" id="rosCnt" style="margin:0 0 8px">${rosterCount(c, s.roster)}</div>
-    <div class="row" style="margin-bottom:8px">${prev ? `<button class="btn sm" data-r="prev">Giống buổi trước (${Object.keys(prev.run.ps).filter((id) => player(c, id)).length})</button>` : ''}<button class="btn sm ghost" data-r="none">Bỏ chọn hết</button><button class="btn sm" data-r="guest">＋ Thêm khách</button></div>
+    <div class="row" style="margin-bottom:8px">${prev ? `<button class="btn sm" data-r="prev">Giống buổi trước (${Object.keys(prev.run.ps).filter((id) => player(c, id) && !isHid(player(c, id))).length})</button>` : ''}<button class="btn sm ghost" data-r="none">Bỏ chọn hết</button><button class="btn sm" data-r="guest">＋ Thêm khách</button></div>
     <div style="margin-bottom:6px">${srchBox('rosL')}</div>
-    <div id="rosL">${list.map((p) => `<label class="ck" data-k="${esc(norm(p.name))}"><input type="checkbox" value="${p.id}" data-ros="1" ${s.roster.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}${gTag(p)} <span class="tiny muted">${p.gender} · ${fix(p.strength, 1)}${ra[p.id] ? ` · đi ${ra[p.id]}/6 buổi gần` : ''}</span></span></label>`).join('') || '<div class="muted small">CLB chưa có ai.</div>'}</div>
+    ${hidNote(list.filter((p) => isHid(p) && !s.roster.includes(p.id)).length)}
+    <div id="rosL">${list.map((p) => `<label class="ck" data-k="${esc(norm(p.name))}" ${isHid(p) && !s.roster.includes(p.id) ? 'data-hid="1"' : ''}><input type="checkbox" value="${p.id}" data-ros="1" ${s.roster.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}${gTag(p)} <span class="tiny muted">${p.gender} · ${fix(p.strength, 1)}${ra[p.id] ? ` · đi ${ra[p.id]}/6 buổi gần` : ''}</span></span></label>`).join('') || '<div class="muted small">CLB chưa có ai.</div>'}</div>
     <div class="empty" data-empty-for="rosL" hidden>Không tìm thấy. Bấm “＋ Thêm khách” nếu là người mới.</div>`,
   [{ label: 'Xong', cls: 'pri' }]);
   rosterSheet.cur = { c, s, prev };
@@ -678,14 +685,14 @@ function rosterSheet(c, s) {
 document.getElementById('sheet').addEventListener('change', (e) => {
   if (!e.target.dataset.ros || !rosterSheet.cur) return;
   const { c, s } = rosterSheet.cur, id = e.target.value;
-  s.roster = rosterOf(c, s).filter((x) => x !== id); if (e.target.checked) s.roster.push(id);
+  s.roster = rosterOf(c, s).filter((x) => x !== id); if (e.target.checked) { s.roster.push(id); if (unhide(player(c, id))) toast(`Đã hiện lại khách ${pname(c, id)}.`); }
   save(); $('rosCnt').innerHTML = rosterCount(c, s.roster);
 });
 document.getElementById('sheet').addEventListener('click', (e) => {
   const b = e.target.closest('[data-r]'); if (!b || !rosterSheet.cur) return;
   const { c, s, prev } = rosterSheet.cur;
   if (b.dataset.r === 'guest') { setTimeout(() => guestSheet(c, (p) => { s.roster = rosterOf(c, s).concat(p.id); save(); render(); rosterSheet(c, s); }, () => rosterSheet(c, s)), 0); return; }
-  s.roster = b.dataset.r === 'prev' ? Object.keys(prev.run.ps).filter((id) => player(c, id)) : [];
+  s.roster = b.dataset.r === 'prev' ? Object.keys(prev.run.ps).filter((id) => player(c, id) && !isHid(player(c, id))) : [];
   save(); document.querySelectorAll('#rosL input[data-ros]').forEach((x) => { x.checked = s.roster.includes(x.value); }); $('rosCnt').innerHTML = rosterCount(c, s.roster);
 });
 /** Thêm nhanh một khách giao lưu (chỉ đi một buổi, không phải thành viên CLB). */
@@ -980,7 +987,8 @@ function viewSession(c, s) {
   const Q = queueOf(c, s), N = Math.min(Q.length, s.chooseMax), P = pausedOf(c, s);
   const ros = rosterOf(c, s), reg = ros.filter((id) => !s.run.ps[id]).map((id) => player(c, id)).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   const absent = c.players.filter((p) => !s.run.ps[p.id] && !ros.includes(p.id)).sort(byRecent(c));
-  const ciRow = (p, i, k) => `<div class="qi" ${k ? `data-k="${esc(norm(p.name))}"` : ''}><span class="n">${i + 1}</span><span><b>${esc(p.name)}</b>${gTag(p)} <span class="tiny muted">${p.gender} · ${fix(p.strength, 1)}</span></span><button class="btn pri sm" data-a="checkin" data-id="${p.id}">Add to Queue</button></div>`;
+  const absVis = absent.filter((p) => !isHid(p)), absHid = absent.length - absVis.length;
+  const ciRow = (p, i, k) => `<div class="qi" ${k ? `data-k="${esc(norm(p.name))}"` : ''} ${k && isHid(p) ? 'data-hid="1"' : ''}><span class="n">${i + 1}</span><span><b>${esc(p.name)}</b>${gTag(p)} <span class="tiny muted">${p.gender} · ${fix(p.strength, 1)}</span></span><button class="btn pri sm" data-a="checkin" data-id="${p.id}">Add to Queue</button></div>`;
   const qItem = (id, i, btn) => `<div class="qi ${i < N && btn === 'pause' ? 'win' : ''}"><span class="n">${i + 1}</span><span><b>${esc(pname(c, id))}</b>${gTag(player(c, id))} <span class="tiny muted">${fix(pstr(c, id), 1)} · ${cnt[id] || 0} trận${s.run.ps[id].skipped ? ` · bỏ qua ${s.run.ps[id].skipped}` : ''}</span></span>${ro ? '' : btn === 'pause' ? `<button class="btn ghost sm" data-a="pause" data-id="${id}">Pause</button>` : `<button class="btn sm" data-a="resume" data-id="${id}">Resume</button>`}</div>`;
   // trận
   const gl = s.games.slice().reverse().map((g) => {
@@ -1016,10 +1024,11 @@ function viewSession(c, s) {
     <details id="ciD" data-sid="${s.id}" style="margin-top:14px" ${(ciOpen[s.id] !== undefined ? ciOpen[s.id] : !Object.keys(s.run.ps).length || reg.length) ? 'open' : ''}><summary>Check-In${ros.length ? ` · đăng ký ${ros.length - reg.length}/${ros.length} đã đến` : ''}</summary>
       ${ros.length ? `<div class="subh">Đã đăng ký, chưa đến (${reg.length})</div>
         ${reg.length ? `<div class="row" style="margin:6px 0"><button class="btn sm pri" data-a="regIn">Tất cả ${reg.length} người đăng ký đã đến</button></div><div class="qlist">${reg.map((p, i) => ciRow(p, i)).join('')}</div>` : '<div class="muted small" style="margin:4px 0">Mọi người đăng ký đã có mặt.</div>'}` : '<div class="hint" style="margin:6px 0">Mẹo: chọn trước “Người đi” ở danh sách buổi để lúc này chỉ cần 1 chạm.</div>'}
-      <div class="subh">${ros.length ? 'Người khác' : 'Thành viên'} (${absent.length})</div>
+      <div class="subh">${ros.length ? 'Người khác' : 'Thành viên'} (${absVis.length})</div>
       <div class="row" style="margin:6px 0;flex-wrap:nowrap"><div style="flex:1">${srchBox('ciL')}</div><button class="btn sm" data-a="addGuest">＋ Khách</button></div>
-      ${!ros.length && absent.length && absent.length <= 24 ? `<div class="row" style="margin:0 0 6px"><button class="btn sm ghost" data-a="allIn">Thêm tất cả vào hàng chờ</button></div>` : ''}
-      <div class="qlist" id="ciL">${absent.map((p, i) => ciRow(p, i, 1)).join('')}</div>
+      ${hidNote(absHid)}
+      ${!ros.length && absVis.length && absVis.length <= 24 ? `<div class="row" style="margin:0 0 6px"><button class="btn sm ghost" data-a="allIn">Thêm tất cả vào hàng chờ</button></div>` : ''}
+      <div class="qlist" id="ciL">${absVis.concat(absent.filter(isHid)).map((p, i) => ciRow(p, i, 1)).join('')}</div>
       <div class="empty" data-empty-for="ciL" hidden>Không tìm thấy. Bấm “＋ Khách” nếu là người mới.</div>
     </details></div>`}
   <div class="card"><h3>Games</h3>${counts}<div class="gl" style="margin-top:10px">${gl || '<div class="muted small">Chưa có trận.</div>'}</div></div>
@@ -1267,7 +1276,8 @@ function viewProfile(c, p) {
   <div class="card"><h3>Theo từng buổi</h3>${rows ? `<div class="tblwrap"><table class="st"><thead><tr><th>Buổi</th><th>Trận</th><th>T-B-H</th><th>Strength ±</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="muted small">Chưa có.</div>'}</div>
   <div class="card"><h3>Hay đánh cùng</h3>${relTbl(rel((my) => my.filter((x) => x !== p.id)), 'Partner')}<h3 style="margin-top:14px">Hay gặp</h3>${relTbl(rel((my, op) => op), 'Đối thủ')}<div class="hint">Tính mọi trận đã đánh, kể cả trận tự chọn.</div></div>
   <div class="card"><h3>Trận gần đây</h3><div class="gl">${recent || '<div class="muted small">Chưa có trận.</div>'}</div></div>
-  <div class="row"><button class="btn" data-a="editP" data-id="${p.id}">Sửa thông tin</button>${p.guest ? `<button class="btn pri" data-a="toMember" data-id="${p.id}">Chuyển thành thành viên</button>` : ''}</div>`;
+  <div class="row"><button class="btn" data-a="editP" data-id="${p.id}">Sửa thông tin</button>${p.guest ? `<button class="btn" data-a="hideG" data-id="${p.id}">${p.hidden ? 'Hiện lại khách' : 'Tạm ẩn khách'}</button><button class="btn pri" data-a="toMember" data-id="${p.id}">Chuyển thành thành viên</button>` : ''}</div>
+  ${p.guest ? `<div class="hint" style="margin-top:6px">${p.hidden ? 'Khách đang ẩn: không hiện trong danh sách Người đi / Check-In, nhưng gõ tên vẫn tìm thấy. Chọn lại là tự hiện.' : 'Tạm ẩn khi khách không còn đến: danh sách Người đi / Check-In sẽ gọn hơn. Lịch sử trận giữ nguyên.'}</div>` : ''}`;
 }
 function sessionCharts(c, s) {
   const st = sesStats(c, s), ids = Object.keys(st).filter((id) => player(c, id));
@@ -1493,7 +1503,9 @@ document.addEventListener('click', (e) => {
     backProf: () => go(`#/c/${c.id}/players`),
     plf: () => { plFilter = el.dataset.v; srchQ.plT = ''; render(); },
     rosterS: () => rosterSheet(c, findSes(c, el.dataset.id)),
-    toMember: () => { const p = player(c, el.dataset.id); confirmSheet('Chuyển thành thành viên?', `<b>${esc(p.name)}</b> sẽ hiện trong danh sách thành viên, bảng xếp hạng và vinh danh. Mọi trận đã đánh và Strength giữ nguyên.`, 'Chuyển', () => { p.guest = false; p.history.push({ t: Date.now(), s: p.strength, why: 'Chuyển thành thành viên' }); save(); render(); toast(`${p.name} đã là thành viên.`); }); },
+    hideG: () => { const p = player(c, el.dataset.id); p.hidden = !p.hidden; save(); render(); toast(p.hidden ? `Đã ẩn khách ${p.name}.` : `Đã hiện lại khách ${p.name}.`); },
+    hideAllG: () => { const g = guests(c).filter((p) => !p.hidden); confirmSheet('Ẩn tất cả khách?', `${g.length} khách sẽ không hiện trong danh sách Người đi / Check-In nữa (gõ tên vẫn tìm thấy; chọn lại là tự hiện). Lịch sử trận giữ nguyên.`, 'Ẩn', () => { g.forEach((p) => { p.hidden = true; }); save(); render(); toast(`Đã ẩn ${g.length} khách.`); }); },
+    toMember: () => { const p = player(c, el.dataset.id); confirmSheet('Chuyển thành thành viên?', `<b>${esc(p.name)}</b> sẽ hiện trong danh sách thành viên, bảng xếp hạng và vinh danh. Mọi trận đã đánh và Strength giữ nguyên.`, 'Chuyển', () => { p.guest = false; p.hidden = false; p.history.push({ t: Date.now(), s: p.strength, why: 'Chuyển thành thành viên' }); save(); render(); toast(`${p.name} đã là thành viên.`); }); },
     prof: () => { hideTip(); go(`#/c/${c.id}/p/${el.dataset.id}`); },
     selP: () => { const sel = statSel[c.id] || [], id = el.dataset.id, i = sel.indexOf(id); if (i >= 0) sel.splice(i, 1); else if (sel.length >= 4) return toast('Tối đa 4 người để dễ nhìn. Bỏ chọn một người trước.'); else sel.push(id); statSel[c.id] = sel; render(); },
     perSes: () => { perSes = el.dataset.v; render(); },
@@ -1520,10 +1532,10 @@ document.addEventListener('click', (e) => {
       if (others.length) ps[id].base = Math.max(ps[id].base || 0, Math.min(...others.map((x) => (cnt[x] || 0) + (ps[x].base || 0))) - (cnt[id] || 0));
       ps[id].paused = false; logEv(S, 'Hết nghỉ', pname(c, id)); save(); render();
     },
-    checkin: () => { checkIn(c, S, el.dataset.id); srchQ.ciL = ''; save(); render(); },
+    checkin: () => { const p = player(c, el.dataset.id); if (unhide(p)) toast(`Đã hiện lại khách ${p.name}.`); checkIn(c, S, el.dataset.id); srchQ.ciL = ''; save(); render(); },
     regIn: () => { rosterOf(c, S).filter((id) => !S.run.ps[id]).sort((a, b) => pname(c, a).localeCompare(pname(c, b), 'vi')).forEach((id) => checkIn(c, S, id)); save(); render(); toast('Đã đưa người đăng ký vào hàng chờ.'); },
     addGuest: () => guestSheet(c, (p) => { checkIn(c, S, p.id); S.roster = rosterOf(c, S).concat(p.id); save(); render(); }),
-    allIn: () => { c.players.filter((p) => !S.run.ps[p.id]).sort((a, b) => a.name.localeCompare(b.name, 'vi')).forEach((p) => checkIn(c, S, p.id)); save(); render(); },
+    allIn: () => { c.players.filter((p) => !S.run.ps[p.id] && !isHid(p)).sort((a, b) => a.name.localeCompare(b.name, 'vi')).forEach((p) => checkIn(c, S, p.id)); save(); render(); },
     sv: () => { statView = el.dataset.v; render(); },
     saveW: () => { const w = curW('r'); S.w = w; logEv(S, 'Đổi trọng số', `${presetName(w, c)}: ${w.join(' ')}`); save(); render(); toast(`Đã lưu trọng số (${presetName(w, c)}) cho buổi này.`); },
     share: () => shareSession(c, S),
@@ -1537,8 +1549,9 @@ document.addEventListener('click', (e) => {
 function endSessionAsk(c, s) {
   ensureRun(s);
   if (s.games.some((g) => g.status === 'playing')) return toast('Còn sân đang đánh: Finish hoặc Abandon trước khi kết thúc buổi.');
-  const w = waitingOf(s).length;
-  confirmSheet('Kết thúc buổi?', `Chuyển <b>${esc(sesName(s))}</b> sang Đã xong.${w ? ` ${w} trận đang chờ sân sẽ bị hủy.` : ''}`, 'Kết thúc buổi', () => {
+  const w = waitingOf(s).length, gs = Object.keys(s.run.ps).map((id) => player(c, id)).filter((p) => p && p.guest && !p.hidden);
+  confirmSheet('Kết thúc buổi?', `Chuyển <b>${esc(sesName(s))}</b> sang Đã xong.${w ? ` ${w} trận đang chờ sân sẽ bị hủy.` : ''}${gs.length ? `<label class="ck" style="margin-top:10px"><input type="checkbox" id="esHide" checked><span>Ẩn ${gs.length} khách giao lưu của buổi này <span class="tiny muted">(${esc(gs.map((p) => p.name).join(', '))}). Buổi sau không hiện trong danh sách; gõ tên vẫn tìm thấy.</span></span></label>` : ''}`, 'Kết thúc buổi', () => {
+    if (gs.length && $('esHide') && $('esHide').checked) gs.forEach((p) => { p.hidden = true; });
     waitingOf(s).forEach((g) => { g.status = 'cancelled'; g.endAt = Date.now(); });
     s.status = 'complete'; s.finishedAt = Date.now(); logEv(s, 'Kết thúc buổi', `${s.games.filter((g) => g.status === 'done').length} trận`);
     sesFilter = 'complete'; save(); go(`#/c/${c.id}/s/${s.id}`);
