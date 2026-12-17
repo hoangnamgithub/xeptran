@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script>try { var _t = localStorage.getItem('xt-theme'); if (_t && _t !== 'dem') document.documentElement.setAttribute('data-theme', _t); } catch (e) {}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1120">
@@ -18,12 +19,28 @@
     --blue: #3b82f6; --blue2: #2563eb; --chip: #1e3a8a; --green: #22c55e; --amber: #f5a524; --red: #f87171;
     --r: 14px; color-scheme: dark;
   }
+  /* ===== Phối màu (đổi ở mục "Phối màu"; lưu riêng trên từng máy) ===== */
+  :root { --link: #93c5fd; --soft: #bfdbfe; --tint: #0f1b3d; --hero1: #1d4ed8; --hero2: #0e7490; }
+  :root[data-theme="co"] { --bg: #06130d; --card: #0d1f16; --card2: #13291e; --line: #1e3a2b; --text: #e6f4ea; --muted: #8fb5a0; --blue: #22c55e; --blue2: #15803d; --chip: #14532d; --link: #86efac; --soft: #bbf7d0; --tint: #0b2a1a; --hero1: #15803d; --hero2: #0f766e; }
+  :root[data-theme="chieu"] { --bg: #150b10; --card: #22121b; --card2: #2b1722; --line: #422334; --text: #f8eaf0; --muted: #c09aab; --blue: #fb923c; --blue2: #c2410c; --chip: #7c2d12; --link: #fdba74; --soft: #fed7aa; --tint: #2e1510; --hero1: #ea580c; --hero2: #be185d; }
+  :root[data-theme="tim"] { --bg: #0f0a1f; --card: #181231; --card2: #20183f; --line: #33295e; --text: #eee9fc; --muted: #a69fc9; --blue: #a78bfa; --blue2: #7c3aed; --chip: #4c1d95; --link: #c4b5fd; --soft: #ddd6fe; --tint: #1e1442; --hero1: #6d28d9; --hero2: #c026d3; }
+  :root[data-theme="bien"] { --bg: #04141a; --card: #0a2028; --card2: #0e2a33; --line: #173d48; --text: #e2f5f8; --muted: #8cb4bd; --blue: #22d3ee; --blue2: #0e7490; --chip: #164e63; --link: #67e8f9; --soft: #a5f3fc; --tint: #082a33; --hero1: #0e7490; --hero2: #1d4ed8; }
+  :root[data-theme="vang"] { --bg: #0e0d0b; --card: #191713; --card2: #211e18; --line: #353024; --text: #f3efe6; --muted: #ada594; --blue: #fbbf24; --blue2: #a16207; --chip: #713f12; --link: #fcd34d; --soft: #fde68a; --tint: #2a210d; --hero1: #a16207; --hero2: #7c2d12; }
+  .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sw { border: 2px solid transparent; border-radius: 12px; padding: 26px 8px 7px; color: #fff; font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; text-shadow: 0 1px 2px rgba(0,0,0,.45); position: relative; }
+  .sw.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); } .sw.on::after { content: "✓"; position: absolute; top: 5px; right: 8px; font-size: 13px; }
+  .sw[data-theme-set="dem"] { background: linear-gradient(135deg, #1d4ed8, #0e7490); }
+  .sw[data-theme-set="co"] { background: linear-gradient(135deg, #15803d, #0f766e); }
+  .sw[data-theme-set="chieu"] { background: linear-gradient(135deg, #ea580c, #be185d); }
+  .sw[data-theme-set="tim"] { background: linear-gradient(135deg, #6d28d9, #c026d3); }
+  .sw[data-theme-set="bien"] { background: linear-gradient(135deg, #0e7490, #1d4ed8); }
+  .sw[data-theme-set="vang"] { background: linear-gradient(135deg, #a16207, #7c2d12); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   body { padding-bottom: env(safe-area-inset-bottom); }
   button, input, select, textarea { font: inherit; color: inherit; }
-  a { color: #93c5fd; }
-  .hero { position: relative; overflow: hidden; height: calc(150px + env(safe-area-inset-top)); background: linear-gradient(135deg, #1d4ed8 0%, #0e7490 100%); }
+  a { color: var(--link); }
+  .hero { position: relative; overflow: hidden; height: calc(150px + env(safe-area-inset-top)); background: linear-gradient(135deg, var(--hero1) 0%, var(--hero2) 100%); }
   .court { position: absolute; inset: 0; opacity: .35; }
   #syPill { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top)); right: 10px; border: 0; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; background: rgba(0,0,0,.3); color: #fff; cursor: pointer; }
   #syPill[data-k="bad"] { background: #b91c1c; } #syPill[data-k="wait"], #syPill[data-k="busy"] { background: rgba(0,0,0,.45); }
@@ -55,10 +72,10 @@
   .subh { margin-top: 10px; font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; color: var(--muted); }
-  .chip.on { color: var(--text); border-color: #3b82f6; } .chip.ro { cursor: default; border-style: dashed; } .chip.ro.on { border-color: #f5a524; color: #fde68a; } .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .chip.on { color: var(--text); border-color: var(--blue); } .chip.ro { cursor: default; border-style: dashed; } .chip.ro.on { border-color: #f5a524; color: #fde68a; } .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
   .honors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .hon { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-width: 0; }
-  .hon .t { font-weight: 800; color: #93c5fd; font-size: 14px; }
+  .hon .t { font-weight: 800; color: var(--link); font-size: 14px; }
   .hr { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; cursor: pointer; } .hr .grow { min-width: 0; overflow-wrap: anywhere; }
   .m { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: #253049; flex: none; }
   .m.m0 { background: #b45309; color: #fff; }
@@ -94,7 +111,7 @@
   .f { display: block; margin-bottom: 10px; }
   .f > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .pill { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: var(--chip); color: #bfdbfe; vertical-align: middle; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: var(--chip); color: var(--soft); vertical-align: middle; }
   .pill.green { background: #14532d; color: #bbf7d0; } .pill.amber { background: #713f12; color: #fde68a; } .pill.gray { background: #1f2937; color: #cbd5e1; } .pill.red { background: #7f1d1d; color: #fecaca; }
   .list { display: grid; gap: 8px; }
   .item { display: flex; gap: 10px; align-items: center; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
@@ -108,7 +125,7 @@
   table.st th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card2); }
   table.st th:first-child, table.st td:first-child { position: sticky; left: 0; text-align: left; z-index: 1; border-right: 1px solid var(--line); max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
   table.st th:first-child { z-index: 2; }
-  table.st td.nm { color: #93c5fd; font-weight: 700; cursor: pointer; }
+  table.st td.nm { color: var(--link); font-weight: 700; cursor: pointer; }
   table.st td.l { text-align: left; }
   table.st tr:last-child td { border-bottom: 0; }
   .wt { display: grid; grid-template-columns: 1fr 64px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); }
@@ -134,7 +151,7 @@
   .bar { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
   .bar b { color: var(--text); }
   .courts { display: grid; gap: 10px; }
-  .crt { border-radius: var(--r); padding: 12px; background: linear-gradient(135deg, #1e40af 0%, #0e7490 100%); border: 1px solid #2b4c9b; }
+  .crt { border-radius: var(--r); padding: 12px; background: linear-gradient(135deg, var(--hero1) 0%, var(--hero2) 100%); border: 1px solid var(--chip); }
   .crt.closed { background: var(--card2); border-style: dashed; border-color: var(--line); }
   .crt.free { background: linear-gradient(135deg, #172554 0%, #0c4a5e 100%); }
   .crt .hd { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 8px; }
@@ -155,7 +172,7 @@
   .score { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .score input { width: 62px; text-align: center; font-size: 18px; font-weight: 700; padding: 6px; background: rgba(255,255,255,.95); color: #0b1120; border: 0; }
   .score span { font-weight: 800; }
-  .up { border: 1px solid var(--blue2); background: #0f1b3d; border-radius: 12px; padding: 10px 12px; }
+  .up { border: 1px solid var(--blue2); background: var(--tint); border-radius: 12px; padding: 10px 12px; }
   .up + .up { margin-top: 8px; }
   .up .teams { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin: 6px 0; }
   .up .teams .r { text-align: right; }
@@ -173,7 +190,7 @@
   .gl .g .mid { font-weight: 800; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .gl .g .tagline { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
   .opt { display: block; width: 100%; text-align: left; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
-  .opt.on { border-color: var(--blue); background: #0f1b3d; }
+  .opt.on { border-color: var(--blue); background: var(--tint); }
   .ck { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
   .ck input { width: 20px; height: 20px; }
   details summary { cursor: pointer; font-weight: 700; font-size: 15px; }
@@ -195,7 +212,7 @@
 <input type="file" id="fileIn" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 
 // ================= HẰNG SỐ =================
 const W_DEF = [10, 10, 10, 10, 10, 5, 5, 5, 5];
@@ -468,6 +485,7 @@ function viewHome() {
         <button class="btn" data-a="syncSetup">Bật đồng bộ</button>`}
     </div>
   </div>
+  <div class="card"><h3>🎨 Phối màu</h3>${themeSwatches()}<div class="hint" style="margin-top:8px">Chỉ đổi màu trên máy này. Ảnh chia sẻ cũng dùng màu đang chọn.</div></div>
   <div class="foot">Xếp trận CLB · bản ${APP_VERSION}</div>`;
 }
 
@@ -1101,9 +1119,9 @@ const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + '…
 const sgn = (x, n) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(n);
 function niceStep(span, n) { const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 function svgWrap(h, inner, label) { return `<svg class="ch" viewBox="0 0 ${VW} ${h}" role="img" aria-label="${esc(label || '')}">${inner}</svg>`; }
-function barR(x, y, w, h, col) { if (w <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${h - 2 * r}a${r},${r} 0 0 1 -${r},${r}h-${w - r}z" fill="${col}"/>`; }
-function barL(x, y, w, h, col) { if (w <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y}h-${w - r}a${r},${r} 0 0 0 -${r},${r}v${h - 2 * r}a${r},${r} 0 0 0 ${r},${r}h${w - r}z" fill="${col}"/>`; }
-function barU(x, y0, w, h, col) { if (h <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y0}v-${h - r}a${r},${r} 0 0 1 ${r},-${r}h${w - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${h - r}z" fill="${col}"/>`; }
+function barR(x, y, w, h, col) { if (w <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${h - 2 * r}a${r},${r} 0 0 1 -${r},${r}h-${w - r}z" style="fill:${col}"/>`; }
+function barL(x, y, w, h, col) { if (w <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y}h-${w - r}a${r},${r} 0 0 0 -${r},${r}v${h - 2 * r}a${r},${r} 0 0 0 ${r},${r}h${w - r}z" style="fill:${col}"/>`; }
+function barU(x, y0, w, h, col) { if (h <= 0) return ''; const r = Math.min(4, w / 2, h / 2); return `<path d="M${x},${y0}v-${h - r}a${r},${r} 0 0 1 ${r},-${r}h${w - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${h - r}z" style="fill:${col}"/>`; }
 const hitAttrs = (r) => `class="hit" data-tip="${esc(r.tip || '')}"${r.tap ? ` data-a="${r.tap.a}" data-id="${r.tap.id}"` : ''}`;
 /** Thanh ngang, gốc 0. rows: [{label, v, tip, tap}] */
 function hbar(rows, o) {
@@ -1114,7 +1132,7 @@ function hbar(rows, o) {
   for (let t = 0; t <= max + 1e-9; t += step) { const x = L + W * t / max; s += `<line x1="${x}" x2="${x}" y1="${top}" y2="${top + rows.length * rh}" class="gr"/><text x="${x}" y="${h - 4}" text-anchor="middle">${+t.toFixed(2)}</text>`; }
   rows.forEach((r, i) => {
     const y = top + i * rh, bw = W * Math.max(0, r.v) / max;
-    s += `<g ${hitAttrs(r)}><rect x="0" y="${y}" width="${VW}" height="${rh}" fill="transparent"/><text x="${L - 6}" y="${y + rh / 2 + 4}" text-anchor="end" class="lb">${esc(trunc(r.label, 13))}</text>${barR(L, y + 5, bw, rh - 10, o.color || POS)}<text x="${L + bw + 4}" y="${y + rh / 2 + 4}" class="v">${esc(o.fmt ? o.fmt(r.v) : r.v)}</text></g>`;
+    s += `<g ${hitAttrs(r)}><rect x="0" y="${y}" width="${VW}" height="${rh}" fill="transparent"/><text x="${L - 6}" y="${y + rh / 2 + 4}" text-anchor="end" class="lb">${esc(trunc(r.label, 13))}</text>${barR(L, y + 5, bw, rh - 10, o.color || 'var(--blue)')}<text x="${L + bw + 4}" y="${y + rh / 2 + 4}" class="v">${esc(o.fmt ? o.fmt(r.v) : r.v)}</text></g>`;
   });
   return svgWrap(h, s, o.label);
 }
@@ -1141,7 +1159,7 @@ function vbar(cols, o) {
   const every = Math.ceil(cols.length / 8);
   cols.forEach((x, i) => {
     const bx = L + i * bw + gap / 2, bh = H * x.v / max;
-    s += `<g ${hitAttrs(x)}><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H}" fill="transparent"/>${barU(bx, T + H, bw - gap, bh, o.color || POS)}${cols.length <= 12 ? `<text x="${bx + (bw - gap) / 2}" y="${T + H - bh - 4}" text-anchor="middle" class="v">${x.v}</text>` : ''}</g>`;
+    s += `<g ${hitAttrs(x)}><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H}" fill="transparent"/>${barU(bx, T + H, bw - gap, bh, o.color || 'var(--blue)')}${cols.length <= 12 ? `<text x="${bx + (bw - gap) / 2}" y="${T + H - bh - 4}" text-anchor="middle" class="v">${x.v}</text>` : ''}</g>`;
     if (i % every === 0) s += `<text x="${bx + (bw - gap) / 2}" y="${T + H + 15}" text-anchor="middle">${esc(x.label)}</text>`;
   });
   return svgWrap(T + H + B, s, o.label);
@@ -1253,7 +1271,7 @@ function viewStats(c) {
   return `<div class="tiles">${tiles.map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
   <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Bảng xếp hạng Strength</h3><button class="btn sm" data-a="shareClubImg">Chia sẻ ảnh</button></div>${rankSvg}<div class="hint">Chạm vào một người để xem hồ sơ.</div></div>
   <div class="card"><h3>Strength theo buổi</h3>${members(c).length > 12 ? `<div style="margin-bottom:6px">${srchBox('stC', 'Tìm người để so (không cần dấu)…')}</div>` : ''}<div class="chips" id="stC">${chips}</div>${order.length ? lineChart('lcClub', labels, series, { label: 'Strength theo buổi' }) : '<div class="empty">Chưa có buổi nào đã chơi.</div>'}<div class="hint">Chọn tối đa 4 người để so. Mỗi điểm là Strength lúc kết thúc buổi.</div></div>
-  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Mỗi buổi</h3><div class="seg" style="margin:0"><button data-a="perSes" data-v="people" class="${perSes === 'people' ? 'on' : ''}">Số người</button><button data-a="perSes" data-v="games" class="${perSes === 'games' ? 'on' : ''}">Số trận</button></div></div>${cols.length ? vbar(cols, { label: perSes === 'people' ? 'Số người mỗi buổi' : 'Số trận mỗi buổi', color: perSes === 'people' ? POS : SER[2] }) : '<div class="empty">Chưa có buổi nào đã chơi.</div>'}${order.length > 12 ? '<div class="hint">12 buổi gần nhất.</div>' : ''}</div>
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Mỗi buổi</h3><div class="seg" style="margin:0"><button data-a="perSes" data-v="people" class="${perSes === 'people' ? 'on' : ''}">Số người</button><button data-a="perSes" data-v="games" class="${perSes === 'games' ? 'on' : ''}">Số trận</button></div></div>${cols.length ? vbar(cols, { label: perSes === 'people' ? 'Số người mỗi buổi' : 'Số trận mỗi buổi', color: perSes === 'people' ? 'var(--blue)' : SER[2] }) : '<div class="empty">Chưa có buổi nào đã chơi.</div>'}${order.length > 12 ? '<div class="hint">12 buổi gần nhất.</div>' : ''}</div>
   <div class="card"><h3>Bảng vinh danh</h3><div class="honors">${hb}</div></div>`;
 }
 function viewProfile(c, p) {
@@ -1288,14 +1306,29 @@ function sessionCharts(c, s) {
   <div class="card"><h3>Strength ± trong buổi</h3>${divbar(sd.map((id) => ({ label: pname(c, id), v: Math.round(st[id].sd * 100) / 100, tip: `${pname(c, id)}: ${sgn(st[id].sd, 2) || '0'} · nay ${fix(pstr(c, id), 2)}`, tap: { a: 'prof', id } })), { label: 'Strength thay đổi trong buổi' })}<div class="hint">Xanh: tăng, đỏ: giảm. Trận tự chọn không tính Strength thì không làm thay đổi.</div></div>`;
 }
 
+// ================= PHỐI MÀU =================
+var THEMES = [['dem', 'Đêm xanh'], ['co', 'Sân cỏ'], ['chieu', 'Hoàng hôn'], ['tim', 'Tím mộng'], ['bien', 'Biển sâu'], ['vang', 'Than & vàng']];
+function curTheme() { return document.documentElement.getAttribute('data-theme') || 'dem'; }
+function themeSwatches() {
+  var cur = curTheme();
+  return '<div class="themes">' + THEMES.map(function (t) { return '<button type="button" class="sw' + (t[0] === cur ? ' on' : '') + '" data-theme-set="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+}
+function setTheme(k) {
+  if (k === 'dem') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', k);
+  try { localStorage.setItem('xt-theme', k); } catch (e) {}
+  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-theme-set') === k); });
+}
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-theme-set]'); if (b) { e.preventDefault(); setTheme(b.getAttribute('data-theme-set')); } });
+const TV = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 // ================= ẢNH CHIA SẺ (vẽ canvas, không cần mạng) =================
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 function cvText(x, t, X, Y, o) { x.font = `${o.w || 400} ${o.s || 28}px ${FONT}`; x.fillStyle = o.c || '#e7ebf3'; x.textAlign = o.a || 'left'; x.textBaseline = 'alphabetic'; let s = String(t); if (o.max) { while (s.length > 1 && x.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; } x.fillText(s, X, Y); }
 function cvRound(x, X, Y, w, h, r, fill) { r = Math.max(0, Math.min(r, w / 2, h / 2)); if (w <= 0) return; x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); x.fillStyle = fill; x.fill(); }
 function cvBase(h, title, sub, top) {
   const W = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = h; const x = cv.getContext('2d');
-  x.fillStyle = '#0b1120'; x.fillRect(0, 0, W, h);
-  const gr = x.createLinearGradient(0, 0, W, 300); gr.addColorStop(0, '#1d4ed8'); gr.addColorStop(1, '#0e7490'); x.fillStyle = gr; x.fillRect(0, 0, W, 300);
+  x.fillStyle = TV('--bg'); x.fillRect(0, 0, W, h);
+  const gr = x.createLinearGradient(0, 0, W, 300); gr.addColorStop(0, TV('--hero1')); gr.addColorStop(1, TV('--hero2')); x.fillStyle = gr; x.fillRect(0, 0, W, 300);
   x.globalAlpha = 0.16; x.fillStyle = '#fff'; [[54, 0, 3, 300], [W - 57, 0, 3, 300], [324, 0, 3, 300], [W - 327, 0, 3, 300], [54, 150, W - 108, 3]].forEach((r) => x.fillRect(...r));
   x.setLineDash([14, 10]); x.strokeStyle = '#fff'; x.lineWidth = 6; x.beginPath(); x.moveTo(W / 2, 0); x.lineTo(W / 2, 300); x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
   cvText(x, top, W / 2, 92, { s: 30, w: 600, a: 'center', c: '#dbeafe', max: 960 });
@@ -1320,12 +1353,12 @@ function sessionImage(c, s) {
   let y = 340;
   if (hi.length) {
     const bw = (W - 80 - (hi.length - 1) * 20) / hi.length;
-    hi.forEach(([t, n, v], i) => { const X = 40 + i * (bw + 20); cvRound(x, X, y, bw, 170, 22, '#141b2b'); cvText(x, t, X + bw / 2, y + 48, { s: 26, c: '#8f9bb3', a: 'center', max: bw - 30 }); cvText(x, n, X + bw / 2, y + 104, { s: 38, w: 800, a: 'center', max: bw - 30 }); cvText(x, v, X + bw / 2, y + 146, { s: 28, w: 600, a: 'center', c: '#93c5fd', max: bw - 30 }); });
+    hi.forEach(([t, n, v], i) => { const X = 40 + i * (bw + 20); cvRound(x, X, y, bw, 170, 22, TV('--card')); cvText(x, t, X + bw / 2, y + 48, { s: 26, c: '#8f9bb3', a: 'center', max: bw - 30 }); cvText(x, n, X + bw / 2, y + 104, { s: 38, w: 800, a: 'center', max: bw - 30 }); cvText(x, v, X + bw / 2, y + 146, { s: 28, w: 600, a: 'center', c: TV('--link'), max: bw - 30 }); });
     y += 200;
   }
   cvText(x, 'Kết quả', 40, y + 40, { s: 34, w: 800 }); y += 70;
   shown.forEach((g, i) => {
-    if (i % 2 === 0) cvRound(x, 30, y - 6, W - 60, 58, 14, '#141b2b');
+    if (i % 2 === 0) cvRound(x, 30, y - 6, W - 60, 58, 14, TV('--card'));
     const aw = g.sa > g.sb, bw2 = g.sb > g.sa;
     cvText(x, team(c, g.a), W / 2 - 90, y + 33, { s: 28, w: aw ? 800 : 400, a: 'right', c: aw ? '#fff' : '#a3aec4', max: 390 });
     cvText(x, `${g.sa} - ${g.sb}`, W / 2, y + 34, { s: 32, w: 800, a: 'center', c: '#fff' });
@@ -1354,17 +1387,17 @@ function clubImage(c) {
   cvText(x, '#', 60, y + 30, { s: 24, c: '#8f9bb3', a: 'center' }); cvText(x, 'Strength', 1040, y + 30, { s: 24, c: '#8f9bb3', a: 'right' }); y += 60;
   const max = Math.max(50, ...rank.map((p) => p.strength));
   rank.forEach((p, i) => {
-    if (i % 2 === 0) cvRound(x, 30, y - 4, W - 60, 48, 12, '#141b2b');
+    if (i % 2 === 0) cvRound(x, 30, y - 4, W - 60, 48, 12, TV('--card'));
     cvText(x, i + 1, 60, y + 30, { s: 26, w: 700, a: 'center', c: i < 3 ? '#fde68a' : '#a3aec4' });
     cvText(x, p.name, 100, y + 30, { s: 28, w: 600, max: 300 });
     const d = derived(cs[p.id]); cvText(x, `${d.sessions} buổi`, 520, y + 30, { s: 22, c: '#8f9bb3', a: 'right' });
-    cvRound(x, 540, y + 10, 380 * p.strength / max, 22, 8, POS);
+    cvRound(x, 540, y + 10, 380 * p.strength / max, 22, 8, TV('--blue'));
     cvText(x, fix(p.strength, 1), 1040, y + 31, { s: 28, w: 800, a: 'right' });
     y += 50;
   });
   if (hon.length) {
     y += 30; cvText(x, 'Bảng vinh danh', 40, y + 30, { s: 34, w: 800 }); y += 60;
-    hon.forEach(([t, , list], i) => { const X = 40 + (i % 2) * 510, Y = y + Math.floor(i / 2) * 250; cvRound(x, X, Y, 490, 230, 22, '#141b2b'); cvText(x, t, X + 26, Y + 48, { s: 28, w: 800, c: '#93c5fd' });
+    hon.forEach(([t, , list], i) => { const X = 40 + (i % 2) * 510, Y = y + Math.floor(i / 2) * 250; cvRound(x, X, Y, 490, 230, 22, TV('--card')); cvText(x, t, X + 26, Y + 48, { s: 28, w: 800, c: TV('--link') });
       list.forEach((r, k) => { cvText(x, `${k + 1}. ${r.name}`, X + 26, Y + 104 + k * 52, { s: 26, w: k ? 400 : 700, max: 330 }); cvText(x, r.val, X + 464, Y + 104 + k * 52, { s: 26, w: 800, a: 'right' }); }); });
   }
   cvText(x, `Xếp trận CLB · ${new Date().toLocaleDateString('vi-VN')}`, W / 2, h - 44, { s: 24, c: '#64748b', a: 'center' });
